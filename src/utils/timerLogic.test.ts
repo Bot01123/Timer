@@ -13,6 +13,8 @@ import {
   toLocalDateKey,
 } from './timerLogic';
 import type { PomodoroSettings, StudySession, SubjectLabel } from '../types/study';
+import { createEmptyState, DEFAULT_SUBJECTS } from './storage';
+import { pickNextLaunchQuoteIndex, STUDY_QUOTES } from './themes';
 
 const defaultPomo: PomodoroSettings = {
   focusMinutes: 25,
@@ -125,4 +127,31 @@ test('sessionsToCSV escapes quotes and outputs Turkish header', () => {
   assert.match(csv, /^Tarih,Ders,Görev,Mod,Süre \(dk\),Not/);
   assert.match(csv, /React ""Hooks"" tekrar/);
   assert.match(csv, /25\.0/);
+});
+
+test('createEmptyState has zero fake records and exact 9 Turkish subjects', () => {
+  const empty = createEmptyState();
+  assert.equal(empty.sessions.length, 0);
+  assert.equal(empty.tasks.length, 0);
+  assert.equal(empty.habits.length, 0);
+  assert.equal(empty.settings.ambientEffect, 'snow');
+  assert.deepEqual(
+    DEFAULT_SUBJECTS.map((s) => s.name),
+    ['Matematik', 'Fizik', 'Kimya', 'Biyoloji', 'Edebiyat', 'Coğrafya', 'Tarih', 'İngilizce', 'Almanca']
+  );
+});
+
+test('pickNextLaunchQuoteIndex never repeats the immediately previous launch quote', () => {
+  const mem = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => { mem.set(k, v); },
+  };
+  let prev = -1;
+  for (let i = 0; i < 15; i += 1) {
+    const next = pickNextLaunchQuoteIndex(STUDY_QUOTES.length, mockStorage);
+    assert.ok(next >= 0 && next < STUDY_QUOTES.length);
+    assert.notEqual(next, prev);
+    prev = next;
+  }
 });

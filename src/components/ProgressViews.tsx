@@ -90,12 +90,12 @@ export function ProgressViews({
   const [sessionSearch, setSessionSearch] = useState('');
   const [sessionSubjectFilter, setSessionSubjectFilter] = useState<string>('all');
   const [manualMinutes, setManualMinutes] = useState('25');
-  const [manualSubject, setManualSubject] = useState(subjects[0]?.id ?? 'math');
+  const [manualSubject, setManualSubject] = useState(subjects[0]?.id ?? 'matematik');
   const [manualNote, setManualNote] = useState('');
 
   const [taskFilter, setTaskFilter] = useState<'all' | 'active' | 'done'>('all');
   const [newTaskTitle, setNewTaskTitle] = useState('');
-  const [newTaskSubject, setNewTaskSubject] = useState(subjects[0]?.id ?? 'math');
+  const [newTaskSubject, setNewTaskSubject] = useState(subjects[0]?.id ?? 'matematik');
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
   const [newTaskEst, setNewTaskEst] = useState('2');
   const [newTaskDue, setNewTaskDue] = useState(() => toLocalDateKey(new Date()));
@@ -171,7 +171,7 @@ export function ProgressViews({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `studiestimer-oturumlar-${todayKey}.csv`;
+    link.download = `timer-oturumlar-${todayKey}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -181,7 +181,7 @@ export function ProgressViews({
     const mins = parseInt(manualMinutes, 10);
     if (!Number.isFinite(mins) || mins <= 0) return;
     onAddSession({
-      subjectId: manualSubject || subjects[0]?.id || 'math',
+      subjectId: manualSubject || subjects[0]?.id || 'matematik',
       taskTitle: manualNote.trim() || undefined,
       mode: 'timer',
       durationSeconds: Math.min(720, mins) * 60,
@@ -194,7 +194,7 @@ export function ProgressViews({
     e.preventDefault();
     const trimmed = newTaskTitle.trim();
     if (!trimmed) return;
-    onAddTask(trimmed, newTaskSubject || subjects[0]?.id || 'math', newTaskPriority, Math.max(1, parseInt(newTaskEst, 10) || 1), newTaskDue || undefined);
+    onAddTask(trimmed, newTaskSubject || subjects[0]?.id || 'matematik', newTaskPriority, Math.max(1, parseInt(newTaskEst, 10) || 1), newTaskDue || undefined);
     setNewTaskTitle('');
   };
 
@@ -272,7 +272,7 @@ export function ProgressViews({
             ].map((stat) => (
               <div
                 key={stat.label}
-                className="rounded-2xl border p-5"
+                className="rounded-2xl border backdrop-blur-md p-5"
                 style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}
               >
                 <p className="text-xs font-medium" style={{ color: 'var(--st-text-muted)' }}>
@@ -291,7 +291,7 @@ export function ProgressViews({
           {/* Charts split */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div
-              className="lg:col-span-2 rounded-2xl border p-6"
+              className="lg:col-span-2 rounded-2xl border backdrop-blur-md p-6"
               style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}
             >
               <div className="flex items-center justify-between mb-6">
@@ -336,36 +336,45 @@ export function ProgressViews({
             </div>
 
             <div
-              className="rounded-2xl border p-6"
+              className="rounded-2xl border backdrop-blur-md p-6"
               style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}
             >
               <h2 className="font-display text-base font-semibold mb-5">Ders Dağılımı</h2>
-              <div className="space-y-4">
-                {breakdown.slice(0, 5).map(({ subject, totalSeconds, percentage }) => (
-                  <div key={subject.id} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="flex items-center gap-2 font-medium truncate">
-                        <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: subject.color }} />
-                        <span className="truncate">{subject.name}</span>
-                      </span>
-                      <span className="tabular-nums font-mono shrink-0" style={{ color: 'var(--st-text-secondary)' }}>
-                        {formatDurationShort(totalSeconds)} · %{percentage}
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ backgroundColor: 'var(--st-border)' }}>
-                      <div
-                        className="h-full rounded-full transition-all duration-300"
-                        style={{ width: `${percentage}%`, backgroundColor: subject.color }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
+              {sessions.length === 0 ? (
+                <p className="py-10 text-center text-xs leading-relaxed" style={{ color: 'var(--st-text-muted)' }}>
+                  Henüz ders kaydı yok. İlk oturumunu tamamladığında dağılım burada görünecek.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {breakdown
+                    .filter((item) => item.totalSeconds > 0)
+                    .slice(0, 6)
+                    .map(({ subject, totalSeconds, percentage }) => (
+                      <div key={subject.id} className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="flex items-center gap-2 font-medium truncate">
+                            <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: subject.color }} />
+                            <span className="truncate">{subject.name}</span>
+                          </span>
+                          <span className="tabular-nums font-mono shrink-0" style={{ color: 'var(--st-text-secondary)' }}>
+                            {formatDurationShort(totalSeconds)} · %{percentage}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ backgroundColor: 'var(--st-border)' }}>
+                          <div
+                            className="h-full rounded-full transition-all duration-300"
+                            style={{ width: `${percentage}%`, backgroundColor: subject.color }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
             </div>
           </div>
 
           {/* Recent Sessions Table */}
-          <div className="rounded-2xl border overflow-hidden" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
+          <div className="rounded-2xl border backdrop-blur-md overflow-hidden" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
             <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: 'var(--st-border)' }}>
               <h2 className="font-display text-base font-semibold">Son Oturumlar</h2>
               <button
@@ -446,7 +455,7 @@ export function ProgressViews({
             </div>
           </div>
 
-          <div className="rounded-2xl border p-6" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
+          <div className="rounded-2xl border backdrop-blur-md p-6" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
             <h2 className="font-display text-base font-semibold mb-6">Günlük Odak Grafiği ({rangeDays} gün)</h2>
             <div className="flex items-end gap-1.5 sm:gap-2.5 h-52">
               {rangeBuckets.map((b) => {
@@ -472,7 +481,7 @@ export function ProgressViews({
             </div>
           </div>
 
-          <div className="rounded-2xl border p-6" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
+          <div className="rounded-2xl border backdrop-blur-md p-6" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
             <h2 className="font-display text-base font-semibold mb-6">Günün En Verimli Saatleri</h2>
             <div className="grid grid-cols-12 sm:grid-cols-24 gap-1 items-end h-36">
               {hourly.map((mins, hour) => {
@@ -524,7 +533,7 @@ export function ProgressViews({
           {/* Quick manual log */}
           <form
             onSubmit={handleManualSessionSubmit}
-            className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 rounded-2xl border p-4"
+            className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 rounded-2xl border backdrop-blur-md p-4"
             style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}
           >
             <select
@@ -596,7 +605,7 @@ export function ProgressViews({
             </select>
           </div>
 
-          <div className="rounded-2xl border divide-y overflow-hidden" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
+          <div className="rounded-2xl border backdrop-blur-md divide-y overflow-hidden" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
             {filteredSessions.length === 0 ? (
               <p className="p-10 text-center text-sm" style={{ color: 'var(--st-text-muted)' }}>
                 Filtreye uygun oturum bulunamadı.
@@ -670,7 +679,7 @@ export function ProgressViews({
             </div>
           </div>
 
-          <form onSubmit={handleTaskSubmit} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 rounded-2xl border p-4" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
+          <form onSubmit={handleTaskSubmit} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 rounded-2xl border backdrop-blur-md p-4" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
             <input
               type="text"
               value={newTaskTitle}
@@ -731,7 +740,7 @@ export function ProgressViews({
             </button>
           </form>
 
-          <div className="rounded-2xl border divide-y overflow-hidden" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
+          <div className="rounded-2xl border backdrop-blur-md divide-y overflow-hidden" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
             {filteredTasks.length === 0 ? (
               <p className="p-10 text-center text-sm" style={{ color: 'var(--st-text-muted)' }}>
                 Bu görünümde görev bulunmuyor.
@@ -814,7 +823,7 @@ export function ProgressViews({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="rounded-2xl border p-5 flex items-center justify-between gap-4" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
+            <div className="rounded-2xl border backdrop-blur-md p-5 flex items-center justify-between gap-4" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
               <div>
                 <p className="text-xs font-medium" style={{ color: 'var(--st-text-muted)' }}>Günlük Odak Hedefi (dk)</p>
                 <p className="mt-1 text-sm font-medium tabular-nums">Bugün: {formatDurationShort(todaySeconds)} (%{dailyPct})</p>
@@ -830,7 +839,7 @@ export function ProgressViews({
                 style={{ backgroundColor: 'var(--st-bg)', borderColor: 'var(--st-border)' }}
               />
             </div>
-            <div className="rounded-2xl border p-5 flex items-center justify-between gap-4" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
+            <div className="rounded-2xl border backdrop-blur-md p-5 flex items-center justify-between gap-4" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
               <div>
                 <p className="text-xs font-medium" style={{ color: 'var(--st-text-muted)' }}>Haftalık Odak Hedefi (saat)</p>
                 <p className="mt-1 text-sm font-medium tabular-nums">Bu hafta: {formatDurationShort(weekSeconds)} (%{weeklyPct})</p>
@@ -848,7 +857,7 @@ export function ProgressViews({
             </div>
           </div>
 
-          <form onSubmit={handleHabitSubmit} className="flex flex-wrap sm:flex-nowrap gap-2.5 rounded-2xl border p-4" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
+          <form onSubmit={handleHabitSubmit} className="flex flex-wrap sm:flex-nowrap gap-2.5 rounded-2xl border backdrop-blur-md p-4" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
             <input
               type="text"
               value={newHabitName}
@@ -896,7 +905,7 @@ export function ProgressViews({
             </button>
           </form>
 
-          <div className="rounded-2xl border overflow-x-auto" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
+          <div className="rounded-2xl border backdrop-blur-md overflow-x-auto" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
             <table className="w-full min-w-[640px] text-left border-collapse">
               <thead>
                 <tr className="border-b text-xs" style={{ borderColor: 'var(--st-border)', color: 'var(--st-text-muted)' }}>
@@ -912,10 +921,17 @@ export function ProgressViews({
                 </tr>
               </thead>
               <tbody className="divide-y" style={{ borderColor: 'var(--st-border)' }}>
-                {habits.map((habit) => {
-                  const hStreak = calculateHabitStreak(habit.completedDates);
-                  return (
-                    <tr key={habit.id} style={{ borderColor: 'var(--st-border)' }}>
+                {habits.length === 0 ? (
+                  <tr>
+                    <td colSpan={weekDays.length + 3} className="py-10 text-center text-sm" style={{ color: 'var(--st-text-muted)' }}>
+                      Henüz alışkanlık eklenmedi. Yukarıdan kendi alışkanlığını ekleyebilirsin.
+                    </td>
+                  </tr>
+                ) : (
+                  habits.map((habit) => {
+                    const hStreak = calculateHabitStreak(habit.completedDates);
+                    return (
+                      <tr key={habit.id} style={{ borderColor: 'var(--st-border)' }}>
                       <td className="py-3.5 px-5 text-sm font-medium">
                         <div>{habit.name}</div>
                         <div className="text-xs font-normal mt-0.5 tabular-nums" style={{ color: 'var(--st-text-muted)' }}>
@@ -957,8 +973,9 @@ export function ProgressViews({
                         </button>
                       </td>
                     </tr>
-                  );
-                })}
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
@@ -975,7 +992,7 @@ export function ProgressViews({
             </p>
           </div>
 
-          <form onSubmit={handleSubjectSubmit} className="flex flex-wrap sm:flex-nowrap gap-2.5 rounded-2xl border p-4" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
+          <form onSubmit={handleSubjectSubmit} className="flex flex-wrap sm:flex-nowrap gap-2.5 rounded-2xl border backdrop-blur-md p-4" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
             <input
               type="text"
               value={newSubjectName}
@@ -1025,7 +1042,7 @@ export function ProgressViews({
             {breakdown.map(({ subject, totalSeconds, sessionCount }) => (
               <div
                 key={subject.id}
-                className="flex items-center justify-between gap-4 rounded-2xl border p-5"
+                className="flex items-center justify-between gap-4 rounded-2xl border backdrop-blur-md p-5"
                 style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -1073,8 +1090,17 @@ export function ProgressViews({
       {view === 'plant' && (
         <StudyPlantView
           lifetimeSeconds={lifetimeSeconds}
+          todaySeconds={todaySeconds}
+          weekSeconds={weekSeconds}
           sessionCount={sessions.length}
+          completedTasksCount={completedTasksCount}
+          habitCheckCount={habits.reduce((sum, h) => sum + h.completedDates.length, 0)}
           streak={streak}
+          topSubjectName={
+            breakdown.length > 0 && breakdown[0].totalSeconds > 0
+              ? breakdown[0].subject.name
+              : undefined
+          }
           stage={plantStage}
         />
       )}

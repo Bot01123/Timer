@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WifiOff } from 'lucide-react';
+import snowyWinterBg from './assets/images/snowy_winter_bg_1797759048254.jpg';
 import { AmbientCanvas } from './components/AmbientCanvas';
-import { InstallModal, ShortcutsModal } from './components/MacOSModals';
+import { ShortcutsModal } from './components/MacOSModals';
 import { MiniTimerWidget } from './components/MiniTimerWidget';
 import { ProgressViews } from './components/ProgressViews';
 import { TimerStage, type ActiveToolPanel } from './components/TimerStage';
 import { ToolDrawers } from './components/ToolDrawers';
-import { usePWAInstall } from './hooks/usePWAInstall';
 import type {
   AmbientSoundId,
   AppSettings,
@@ -20,7 +20,7 @@ import type {
 } from './types/study';
 import { audioEngine } from './utils/audioEngine';
 import { loadPersistedState, savePersistedState } from './utils/storage';
-import { getThemeById } from './utils/themes';
+import { getThemeById, pickNextLaunchQuoteIndex, STUDY_QUOTES, SUBJECT_COLORS } from './utils/themes';
 import {
   clampDurationInput,
   formatTimerDisplay,
@@ -28,8 +28,18 @@ import {
   getPomodoroDurationSeconds,
 } from './utils/timerLogic';
 
+// Select one fresh quote per app launch (guaranteed different from the previous launch)
+let cachedLaunchQuoteIndex: number | null = null;
+function getLaunchQuoteIndex(): number {
+  if (cachedLaunchQuoteIndex === null) {
+    cachedLaunchQuoteIndex = pickNextLaunchQuoteIndex(STUDY_QUOTES.length);
+  }
+  return cachedLaunchQuoteIndex;
+}
+
 export default function App() {
   const [store, setStore] = useState<PersistedState>(() => loadPersistedState());
+  const [launchQuoteIndex] = useState<number>(() => getLaunchQuoteIndex());
   const [view, setView] = useState<AppView>('timer');
   const [mode, setMode] = useState<TimerMode>('timer');
 
@@ -46,18 +56,18 @@ export default function App() {
   // Refs for accurate timestamp-based ticking (survives MacBook tab throttling / Spaces switch)
   const targetEndMsRef = useRef<number | null>(null);
   const stopwatchBaseMsRef = useRef<number>(0);
+  const latestStoreRef = useRef<PersistedState>(store);
+  latestStoreRef.current = store;
 
   // UI overlays & desktop ergonomics
   const [activeToolPanel, setActiveToolPanel] = useState<ActiveToolPanel>(null);
   const [isMiniOpen, setIsMiniOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [showInstallModal, setShowInstallModal] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
 
-  const pwa = usePWAInstall();
   const theme = useMemo(() => getThemeById(store.settings.themeId), [store.settings.themeId]);
 
   const showToast = useCallback((msg: string) => {
@@ -70,10 +80,25 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  // Persist to localStorage whenever store updates
+  // Persist to localStorage whenever store updates and flush on hide/unload
   useEffect(() => {
     savePersistedState(store);
   }, [store]);
+
+  useEffect(() => {
+    const flush = () => savePersistedState(latestStoreRef.current);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('beforeunload', flush);
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('beforeunload', flush);
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   // Apply theme CSS custom properties
   useEffect(() => {
@@ -185,7 +210,7 @@ export default function App() {
       if (safeDur < 10) return;
       const newSession: StudySession = {
         id: `sess-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        subjectId: activeSubject?.id ?? store.subjects[0]?.id ?? 'math',
+        subjectId: activeSubject?.id ?? store.subjects[0]?.id ?? 'matematik',
         taskTitle: activeTask?.title,
         mode: sessionMode,
         durationSeconds: safeDur,
@@ -219,7 +244,7 @@ export default function App() {
       targetEndMsRef.current = null;
       setTimerRemainingSec(timerInitialSec);
       showToast('Zamanlayıcı tamamlandı ve oturum kaydedildi.');
-      sendDesktopNotification('StudiesTimer', 'Çalışma süren tamamlandı!');
+      sendDesktopNotification('Timer', 'Çalışma süren tamamlandı!');
       return;
     }
 
@@ -256,7 +281,7 @@ export default function App() {
             ? 'Uzun mola zamanı!'
             : 'Kısa mola zamanı!';
       showToast(label);
-      sendDesktopNotification('StudiesTimer — Pomodoro', label);
+      sendDesktopNotification('Timer — Pomodoro', label);
     }
   }, [
     mode,
@@ -322,9 +347,9 @@ export default function App() {
             : 'Çalışma';
 
     if (isRunning && mode !== 'clock') {
-      document.title = `${formatted} — ${tag} | StudiesTimer`;
+      document.title = `${formatted} — ${tag} | Timer`;
     } else {
-      document.title = 'StudiesTimer — Estetik Çalışma Zamanlayıcısı';
+      document.title = 'Timer';
     }
 
     window.studiesTimerDesktop?.updateStatus({
@@ -461,7 +486,6 @@ export default function App() {
 
       if (e.key === 'Escape') {
         setActiveToolPanel(null);
-        setShowInstallModal(false);
         setShowShortcutsModal(false);
         return;
       }
@@ -621,6 +645,30 @@ export default function App() {
     showToast(perm === 'granted' ? 'macOS bildirimleri aktif edildi.' : 'Bildirim izni verilmedi.');
   };
 
+  const handleQuickAddSubject = useCallback(
+    (name: string) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      const existing = store.subjects.find(
+        (s) => s.name.trim().toLocaleLowerCase('tr-TR') === trimmed.toLocaleLowerCase('tr-TR')
+      );
+      if (existing) {
+        updateSettings({ activeSubjectId: existing.id });
+        showToast(`${existing.name} zaten listede — seçildi.`);
+        return;
+      }
+      const id = `sub-${Date.now()}`;
+      const color = SUBJECT_COLORS[store.subjects.length % SUBJECT_COLORS.length];
+      setStore((prev) => ({
+        ...prev,
+        subjects: [...prev.subjects, { id, name: trimmed, color, goalHoursPerWeek: 3 }],
+        settings: { ...prev.settings, activeSubjectId: id },
+      }));
+      showToast(`"${trimmed}" dersi eklendi.`);
+    },
+    [store.subjects, showToast]
+  );
+
   const isProgressView = view !== 'timer';
 
   return (
@@ -628,17 +676,36 @@ export default function App() {
       className="relative min-h-dvh w-full overflow-x-hidden transition-colors duration-300"
       style={{
         backgroundColor: 'var(--st-bg)',
-        backgroundImage: 'var(--st-bg-gradient)',
         color: 'var(--st-text-primary)',
       }}
     >
+      {/* Snowy winter landscape background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
+        style={{ backgroundImage: `url(${snowyWinterBg})` }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 transition-colors duration-300"
+        style={{
+          background: theme.isLight
+            ? isProgressView
+              ? 'linear-gradient(180deg, rgba(244,244,246,0.82) 0%, rgba(244,244,246,0.90) 100%)'
+              : 'linear-gradient(180deg, rgba(244,244,246,0.72) 0%, rgba(244,244,246,0.82) 100%)'
+            : isProgressView
+              ? 'linear-gradient(180deg, rgba(8,12,20,0.68) 0%, rgba(8,12,20,0.62) 48%, rgba(8,12,20,0.80) 100%)'
+              : 'linear-gradient(180deg, rgba(8,12,20,0.46) 0%, rgba(8,12,20,0.32) 48%, rgba(8,12,20,0.72) 100%)',
+        }}
+      />
+
       <AmbientCanvas
         effect={store.settings.ambientEffect}
         isLight={theme.isLight}
         accentColor={theme.accent}
       />
 
-      {/* Top Navigation Bar — clean 3-zone contract */}
+      {/* Top Navigation Bar */}
       {!isFullscreen && (
         <header
           className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 sm:gap-8 px-4 sm:px-8 border-b"
@@ -655,7 +722,7 @@ export default function App() {
             className="font-display text-[17px] font-semibold tracking-tight whitespace-nowrap shrink-0 cursor-pointer"
             style={{ color: 'var(--st-text-primary)' }}
           >
-            StudiesTimer
+            Timer
           </button>
 
           {/* Zone 2: Clean single-line navigation links */}
@@ -684,20 +751,8 @@ export default function App() {
             ))}
           </nav>
 
-          {/* Zone 3: 1 primary action */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowInstallModal(true)}
-              className="whitespace-nowrap shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90 cursor-pointer"
-              style={{
-                backgroundColor: 'var(--st-btn-bg)',
-                color: 'var(--st-btn-text)',
-              }}
-            >
-              {pwa.isInstalled ? 'Mac Rehberi' : 'Dock’a Ekle'}
-            </button>
-          </div>
+          {/* Spacer to keep navigation visually balanced */}
+          <div className="hidden md:block w-12 shrink-0" aria-hidden="true" />
         </header>
       )}
 
@@ -772,6 +827,8 @@ export default function App() {
             updatePomodoro({ focusMinutes, shortBreakMinutes, longBreakMinutes });
           }}
           onSelectSubject={(subjectId) => updateSettings({ activeSubjectId: subjectId })}
+          onAddSubject={handleQuickAddSubject}
+          quoteIndex={launchQuoteIndex}
           onToggleToolPanel={handleToggleToolPanel}
           onToggleMini={() => setIsMiniOpen((prev) => !prev)}
           onToggleFullscreen={handleToggleFullscreen}
@@ -853,7 +910,7 @@ export default function App() {
                   ...prev.settings,
                   activeSubjectId:
                     prev.settings.activeSubjectId === id
-                      ? nextSubjects[0]?.id ?? 'math'
+                      ? nextSubjects[0]?.id ?? 'matematik'
                       : prev.settings.activeSubjectId,
                 },
               };
@@ -891,16 +948,6 @@ export default function App() {
         onToggleRun={handleToggleRun}
         onReset={handleReset}
         onClose={() => setIsMiniOpen(false)}
-      />
-
-      <InstallModal
-        isOpen={showInstallModal}
-        isInstallable={pwa.isInstallable}
-        isInstalled={pwa.isInstalled}
-        isMacSafari={pwa.isMacSafari}
-        isIOS={pwa.isIOS}
-        onInstallPrompt={pwa.install}
-        onClose={() => setShowInstallModal(false)}
       />
 
       <ShortcutsModal

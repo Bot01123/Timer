@@ -7,11 +7,13 @@ import {
   Pause,
   PictureInPicture2,
   Play,
+  Plus,
   RotateCcw,
   SkipForward,
   Sparkles,
   Square,
   Volume2,
+  X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type {
@@ -53,6 +55,8 @@ interface TimerStageProps {
   onChangeTimerDuration: (seconds: number) => void;
   onSelectPomodoroPreset: (focusMinutes: number, shortBreakMinutes: number, longBreakMinutes: number) => void;
   onSelectSubject: (subjectId: string) => void;
+  onAddSubject: (name: string) => void;
+  quoteIndex: number;
   onToggleToolPanel: (panel: Exclude<ActiveToolPanel, null>) => void;
   onToggleMini: () => void;
   onToggleFullscreen: () => void;
@@ -98,12 +102,15 @@ export function TimerStage({
   onChangeTimerDuration,
   onSelectPomodoroPreset,
   onSelectSubject,
+  onAddSubject,
+  quoteIndex,
   onToggleToolPanel,
   onToggleMini,
   onToggleFullscreen,
 }: TimerStageProps) {
   const [clockNow, setClockNow] = useState(() => new Date());
-  const [quoteIdx] = useState(() => new Date().getDate() % STUDY_QUOTES.length);
+  const [isAddingSubject, setIsAddingSubject] = useState(false);
+  const [newSubjectName, setNewSubjectName] = useState('');
 
   useEffect(() => {
     if (mode !== 'clock') return;
@@ -136,7 +143,7 @@ export function TimerStage({
     (mode === 'stopwatch' && displaySeconds > 0) ||
     ((mode === 'timer' || mode === 'pomodoro') && displaySeconds < initialDurationSeconds && displaySeconds > 0);
 
-  const quote = STUDY_QUOTES[quoteIdx];
+  const quote = STUDY_QUOTES[quoteIndex % STUDY_QUOTES.length];
   const dateString = clockNow.toLocaleDateString('tr-TR', {
     weekday: 'long',
     day: 'numeric',
@@ -245,6 +252,74 @@ export function TimerStage({
                   </option>
                 ))}
               </select>
+              {isAddingSubject ? (
+                <form
+                  className="flex items-center gap-1 ml-1"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const trimmed = newSubjectName.trim();
+                    if (!trimmed) return;
+                    onAddSubject(trimmed);
+                    setNewSubjectName('');
+                    setIsAddingSubject(false);
+                  }}
+                >
+                  <input
+                    type="text"
+                    autoFocus
+                    value={newSubjectName}
+                    onChange={(e) => setNewSubjectName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        setIsAddingSubject(false);
+                        setNewSubjectName('');
+                      }
+                    }}
+                    placeholder="Ders adı..."
+                    aria-label="Yeni ders adı"
+                    className="w-28 rounded-full border px-2.5 py-0.5 text-xs focus:outline-none"
+                    style={{
+                      backgroundColor: 'var(--st-nav-bg)',
+                      borderColor: 'var(--st-border)',
+                      color: 'var(--st-text-primary)',
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-full px-2 py-0.5 text-[11px] font-semibold cursor-pointer"
+                    style={{ backgroundColor: 'var(--st-btn-bg)', color: 'var(--st-btn-text)' }}
+                  >
+                    Ekle
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Vazgeç"
+                    onClick={() => {
+                      setIsAddingSubject(false);
+                      setNewSubjectName('');
+                    }}
+                    className="p-0.5 opacity-70 hover:opacity-100 cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsAddingSubject(true)}
+                  aria-label="Yeni ders ekle"
+                  title="Kendi dersini ekle"
+                  className="inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-[11px] font-medium opacity-80 hover:opacity-100 cursor-pointer transition-opacity"
+                  style={{
+                    backgroundColor: 'var(--st-surface)',
+                    borderColor: 'var(--st-border)',
+                    color: 'var(--st-text-secondary)',
+                  }}
+                >
+                  <Plus className="h-2.5 w-2.5" />
+                  <span>Ders</span>
+                </button>
+              )}
             </div>
             {activeTask && (
               <>
@@ -510,7 +585,7 @@ export function TimerStage({
         )}
       </div>
 
-      {/* Bottom Study Tools Dock & Quote (Exact StudiesTimer dock layout) */}
+      {/* Bottom Study Tools Dock & Quote */}
       <div className="flex flex-col items-center gap-4 w-full max-w-2xl">
         <div
           role="group"
@@ -615,10 +690,10 @@ export function TimerStage({
 
         {settings.showQuotes && (
           <p
-            className="flex items-center gap-2 text-center text-[13px] font-light tracking-wide max-w-lg"
-            style={{ color: 'var(--st-text-muted)' }}
+            className="flex items-center gap-2 text-center text-[13px] font-medium tracking-wide max-w-lg drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)]"
+            style={{ color: 'var(--st-text-secondary)' }}
           >
-            <Sparkles className="h-3 w-3 shrink-0 opacity-60 hidden sm:inline" aria-hidden="true" />
+            <Sparkles className="h-3 w-3 shrink-0 opacity-80 hidden sm:inline" aria-hidden="true" />
             <span>
               “{quote.text}”{quote.author ? ` — ${quote.author}` : ''}
             </span>

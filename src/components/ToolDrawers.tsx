@@ -64,7 +64,7 @@ export function ToolDrawers({
     e.preventDefault();
     const trimmed = newTaskTitle.trim();
     if (!trimmed) return;
-    onAddTask(trimmed, newTaskSubject || subjects[0]?.id || 'math');
+    onAddTask(trimmed, newTaskSubject || subjects[0]?.id || 'matematik');
     setNewTaskTitle('');
   };
 

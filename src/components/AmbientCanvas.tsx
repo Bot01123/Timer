@@ -47,16 +47,16 @@ export function AmbientCanvas({ effect, isLight = false, accentColor }: AmbientC
     resize();
     window.addEventListener('resize', resize);
 
-    const count = effect === 'snow' ? 42 : effect === 'rain-glass' ? 38 : 26;
+    const count = effect === 'snow' ? 64 : effect === 'rain-glass' ? 38 : 26;
     const particles: Particle[] = Array.from({ length: count }, (_, i) => {
       const side = i % 2 === 0 ? Math.random() * 0.28 : 0.72 + Math.random() * 0.28;
       return {
-        x: effect === 'fireflies' ? Math.random() * width : side * width,
+        x: effect === 'rain-glass' ? side * width : Math.random() * width,
         y: Math.random() * height,
-        r: effect === 'snow' ? 1.5 + Math.random() * 2.8 : effect === 'rain-glass' ? 1 + Math.random() * 1.6 : 1.5 + Math.random() * 2.5,
+        r: effect === 'snow' ? 1.2 + Math.random() * 2.6 : effect === 'rain-glass' ? 1 + Math.random() * 1.6 : 1.5 + Math.random() * 2.5,
         vx: effect === 'snow' ? (Math.random() - 0.5) * 0.35 : effect === 'fireflies' ? (Math.random() - 0.5) * 0.25 : 0.08,
-        vy: effect === 'snow' ? 0.35 + Math.random() * 0.65 : effect === 'rain-glass' ? 1.2 + Math.random() * 1.8 : (Math.random() - 0.5) * 0.2,
-        alpha: 0.2 + Math.random() * 0.45,
+        vy: effect === 'snow' ? 0.32 + Math.random() * 0.65 : effect === 'rain-glass' ? 1.2 + Math.random() * 1.8 : (Math.random() - 0.5) * 0.2,
+        alpha: 0.22 + Math.random() * 0.48,
         phase: Math.random() * Math.PI * 2,
       };
     });
@@ -68,9 +68,14 @@ export function AmbientCanvas({ effect, isLight = false, accentColor }: AmbientC
         p.y += p.vy;
 
         if (effect === 'snow') {
-          p.x += Math.sin(now * 0.0008 + p.phase) * 0.25;
-          if (p.y > height + 8) p.y = -8;
-          ctx.fillStyle = isLight ? `rgba(100, 116, 139, ${p.alpha * 0.45})` : `rgba(255, 255, 255, ${p.alpha * 0.6})`;
+          p.x += Math.sin(now * 0.0007 + p.phase) * 0.28;
+          if (p.y > height + 8) {
+            p.y = -8;
+            p.x = Math.random() * width;
+          }
+          if (p.x < -8) p.x = width + 8;
+          if (p.x > width + 8) p.x = -8;
+          ctx.fillStyle = isLight ? `rgba(100, 116, 139, ${p.alpha * 0.45})` : `rgba(255, 255, 255, ${p.alpha * 0.62})`;
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fill();

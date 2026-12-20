@@ -1,6 +1,6 @@
 {
-  "appId": "com.studiestimer.mac",
-  "productName": "StudiesTimer",
+  "appId": "com.timer.mac",
+  "productName": "Timer",
   "directories": {
     "output": "release"
   },
@@ -30,6 +30,6 @@
     ]
   },
   "dmg": {
-    "title": "StudiesTimer (Apple Silicon)"
+    "title": "Timer (Apple Silicon)"
   }
 }

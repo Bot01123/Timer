@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "StudiesTimer — MacBook Air M1 (ARM64) yerel uygulama derlemesi basliyor..."
+echo "Timer — MacBook Air M1 (ARM64) yerel uygulama derlemesi basliyor..."
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
   echo "Hata: Bu betik macOS (MacBook Air M1/M2/M3/M4) uzerinde calistirilmalidir."
@@ -10,7 +10,7 @@ fi
 
 # 1. Web derlemesini olustur
 echo "1/4 Web arayuzu derleniyor..."
-npm install
+npm install --legacy-peer-deps
 npm run build
 
 # 2. Apple Silicon ikonunu (.icns) PNG dosyasindan olustur
@@ -31,10 +31,10 @@ rm -rf build/icon.iconset
 
 # 3. Electron ve electron-builder paketlerini gecici olarak kurmadan npx ile calistir
 echo "3/4 Yerel ARM64 paketleyici hazirlaniyor..."
-npm install --no-save electron electron-builder
+npm install --no-save --legacy-peer-deps electron electron-builder
 
 # 4. Apple Silicon (arm64) .dmg paketini olustur
-echo "4/4 StudiesTimer (arm64) .dmg uretiliyor..."
+echo "4/4 Timer (arm64) .dmg uretiliyor..."
 npx electron-builder --mac --arm64 --config electron-builder.json
 
 echo ""

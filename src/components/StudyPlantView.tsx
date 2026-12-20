@@ -3,8 +3,13 @@ import { formatDurationShort } from '../utils/timerLogic';
 
 interface StudyPlantViewProps {
   lifetimeSeconds: number;
+  todaySeconds: number;
+  weekSeconds: number;
   sessionCount: number;
+  completedTasksCount: number;
+  habitCheckCount: number;
   streak: number;
+  topSubjectName?: string;
   stage: PlantStage;
 }
 
@@ -17,7 +22,17 @@ const STAGES = [
   { stage: 6, title: 'Ulu Ağaç', hours: '90 sa' },
 ];
 
-export function StudyPlantView({ lifetimeSeconds, sessionCount, streak, stage }: StudyPlantViewProps) {
+export function StudyPlantView({
+  lifetimeSeconds,
+  todaySeconds,
+  weekSeconds,
+  sessionCount,
+  completedTasksCount,
+  habitCheckCount,
+  streak,
+  topSubjectName,
+  stage,
+}: StudyPlantViewProps) {
   const totalHours = (lifetimeSeconds / 3600).toFixed(1);
 
   return (
@@ -25,21 +40,23 @@ export function StudyPlantView({ lifetimeSeconds, sessionCount, streak, stage }:
       <div>
         <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">Çalışma Bitkisi</h1>
         <p className="mt-1 text-sm" style={{ color: 'var(--st-text-secondary)' }}>
-          Tamamladığın her çalışma oturumu bitkini büyütür ve aşamalarını açar.
+          {sessionCount === 0
+            ? 'Bu bitki tamamen sana özeldir. İlk gerçek çalışma oturumunu tamamladığında tohumun filizlenmeye başlar.'
+            : 'Tüm büyüme verileri yalnızca bu cihazda kaydettiğin gerçek çalışma oturumlarından hesaplanır.'}
         </p>
       </div>
 
       <div
-        className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center rounded-2xl border p-8 sm:p-10"
+        className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center rounded-2xl border p-8 sm:p-10 backdrop-blur-md"
         style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}
       >
         {/* Dynamic Botanical SVG Illustration */}
         <div className="flex items-center justify-center">
-          <div className="relative flex h-72 w-72 items-center justify-center rounded-full" style={{ background: 'radial-gradient(circle, rgba(16,185,129,0.16) 0%, transparent 70%)' }}>
+          <div className="relative flex h-72 w-72 items-center justify-center rounded-full" style={{ background: 'radial-gradient(circle, rgba(16,185,129,0.18) 0%, transparent 70%)' }}>
             <svg viewBox="0 0 240 240" className="h-64 w-64" role="img" aria-label={`Çalışma bitkisi: ${stage.title}`}>
               {/* Ceramic pot */}
-              <path d="M84 176 L156 176 L146 218 L94 218 Z" fill="#2c2523" stroke="rgba(255,255,255,0.15)" strokeWidth="2" />
-              <rect x="78" y="166" width="84" height="12" rx="4" fill="#3b312e" stroke="rgba(255,255,255,0.15)" strokeWidth="2" />
+              <path d="M84 176 L156 176 L146 218 L94 218 Z" fill="#2c2523" stroke="rgba(255,255,255,0.18)" strokeWidth="2" />
+              <rect x="78" y="166" width="84" height="12" rx="4" fill="#3b312e" stroke="rgba(255,255,255,0.18)" strokeWidth="2" />
               <ellipse cx="120" cy="176" rx="33" ry="4" fill="#181311" />
 
               {/* Stage 1: Seed */}
@@ -148,10 +165,18 @@ export function StudyPlantView({ lifetimeSeconds, sessionCount, streak, stage }:
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 pt-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-4 pt-2">
             <div>
               <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>Toplam Süre</p>
               <p className="mt-1 font-display text-lg font-semibold tabular-nums">{formatDurationShort(lifetimeSeconds)}</p>
+            </div>
+            <div>
+              <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>Bugün</p>
+              <p className="mt-1 font-display text-lg font-semibold tabular-nums">{formatDurationShort(todaySeconds)}</p>
+            </div>
+            <div>
+              <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>Son 7 Gün</p>
+              <p className="mt-1 font-display text-lg font-semibold tabular-nums">{formatDurationShort(weekSeconds)}</p>
             </div>
             <div>
               <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>Oturumlar</p>
@@ -161,7 +186,22 @@ export function StudyPlantView({ lifetimeSeconds, sessionCount, streak, stage }:
               <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>Seri</p>
               <p className="mt-1 font-display text-lg font-semibold tabular-nums">{streak} gün</p>
             </div>
+            <div>
+              <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>Biten Görev</p>
+              <p className="mt-1 font-display text-lg font-semibold tabular-nums">{completedTasksCount}</p>
+            </div>
           </div>
+
+          {(topSubjectName || habitCheckCount > 0) && (
+            <div className="pt-3 border-t flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ borderColor: 'var(--st-border)', color: 'var(--st-text-secondary)' }}>
+              {topSubjectName && (
+                <span>En çok çalışılan ders: <strong style={{ color: 'var(--st-text-primary)' }}>{topSubjectName}</strong></span>
+              )}
+              {habitCheckCount > 0 && (
+                <span>Toplam alışkanlık işareti: <strong style={{ color: 'var(--st-text-primary)' }}>{habitCheckCount}</strong></span>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -172,11 +212,11 @@ export function StudyPlantView({ lifetimeSeconds, sessionCount, streak, stage }:
           return (
             <div
               key={st.stage}
-              className="rounded-xl border p-3.5 text-center"
+              className="rounded-xl border p-3.5 text-center backdrop-blur-sm"
               style={{
                 backgroundColor: unlocked ? 'var(--st-surface-active)' : 'var(--st-surface)',
                 borderColor: stage.stage === st.stage ? 'var(--st-accent)' : 'var(--st-border)',
-                opacity: unlocked ? 1 : 0.55,
+                opacity: unlocked ? 1 : 0.6,
               }}
             >
               <p className="font-mono text-[11px] tabular-nums" style={{ color: 'var(--st-text-muted)' }}>

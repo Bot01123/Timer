@@ -15,9 +15,9 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
-          name: 'StudiesTimer — Çalışma Zamanlayıcısı',
-          short_name: 'StudiesTimer',
-          description: 'MacBook Air M1 için estetik çalışma zamanlayıcısı, Pomodoro, flip saat ve ilerleme takip uygulaması.',
+          name: 'Timer',
+          short_name: 'Timer',
+          description: 'MacBook Air M1 için karlı temalı estetik çalışma zamanlayıcısı, Pomodoro, flip saat ve kişisel çalışma bitkisi.',
           theme_color: '#0f0f0f',
           background_color: '#0f0f0f',
           display: 'standalone',
@@ -45,7 +45,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,webp,svg,woff,woff2}'],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

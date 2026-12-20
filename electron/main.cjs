@@ -98,12 +98,12 @@ function createTray() {
   }
 
   tray = new Tray(trayIcon);
-  tray.setToolTip('StudiesTimer');
+  tray.setToolTip('Timer');
 
   const updateMenu = (status = { formatted: '', isRunning: false, modeLabel: 'Hazır' }) => {
     const contextMenu = Menu.buildFromTemplate([
       {
-        label: status.formatted ? `${status.formatted} — ${status.modeLabel}` : 'StudiesTimer',
+        label: status.formatted ? `${status.formatted} — ${status.modeLabel}` : 'Timer',
         enabled: false,
       },
       { type: 'separator' },
@@ -156,7 +156,7 @@ function createAppMenu() {
     {
       label: app.name,
       submenu: [
-        { role: 'about', label: 'StudiesTimer Hakkında' },
+        { role: 'about', label: 'Timer Hakkında' },
         { type: 'separator' },
         { role: 'hide', label: 'Gizle' },
         { role: 'hideOthers', label: 'Diğerlerini Gizle' },
@@ -208,6 +208,7 @@ function createAppMenu() {
 
 function createWindow() {
   mainWindow = new BrowserWindow({
+    title: 'Timer',
     width: 1240,
     height: 820,
     minWidth: 420,

@@ -6,21 +6,21 @@ export const THEMES: ThemeDefinition[] = [
     name: 'Obsidian',
     background: '#0f0f0f',
     backgroundGradient: 'radial-gradient(ellipse 80% 55% at 50% -10%, rgba(168, 85, 247, 0.14), transparent 70%), radial-gradient(ellipse 60% 45% at 85% 95%, rgba(236, 72, 153, 0.08), transparent 65%)',
-    surface: 'rgba(255, 255, 255, 0.065)',
-    surfaceHover: 'rgba(255, 255, 255, 0.11)',
-    surfaceActive: 'rgba(255, 255, 255, 0.15)',
-    border: 'rgba(255, 255, 255, 0.11)',
+    surface: 'rgba(12, 16, 26, 0.58)',
+    surfaceHover: 'rgba(20, 26, 40, 0.68)',
+    surfaceActive: 'rgba(255, 255, 255, 0.16)',
+    border: 'rgba(255, 255, 255, 0.14)',
     textPrimary: '#FFFFFF',
-    textSecondary: 'rgba(255, 255, 255, 0.72)',
-    textMuted: 'rgba(255, 255, 255, 0.46)',
+    textSecondary: 'rgba(255, 255, 255, 0.80)',
+    textMuted: 'rgba(255, 255, 255, 0.62)',
     primaryBtnBg: '#FFFFFF',
     primaryBtnText: '#0F0F0F',
     accent: '#A855F7',
     accentSecondary: '#EC4899',
-    navBg: 'rgba(15, 15, 15, 0.65)',
-    flipCardBg: '#19191b',
-    flipCardTopBg: '#1f1f22',
-    flipDivider: 'rgba(0, 0, 0, 0.55)',
+    navBg: 'rgba(10, 14, 22, 0.72)',
+    flipCardBg: 'rgba(18, 22, 32, 0.92)',
+    flipCardTopBg: 'rgba(24, 29, 42, 0.94)',
+    flipDivider: 'rgba(0, 0, 0, 0.65)',
     swatch: 'linear-gradient(135deg, #0f0f0f 40%, #a855f7 100%)',
   },
   {
@@ -50,13 +50,13 @@ export const THEMES: ThemeDefinition[] = [
     name: 'Gece Yarısı',
     background: '#080e1a',
     backgroundGradient: 'radial-gradient(ellipse 85% 60% at 50% -5%, rgba(56, 189, 248, 0.18), transparent 70%), radial-gradient(ellipse 50% 45% at 15% 90%, rgba(99, 102, 241, 0.14), transparent 65%)',
-    surface: 'rgba(148, 163, 184, 0.09)',
-    surfaceHover: 'rgba(148, 163, 184, 0.15)',
-    surfaceActive: 'rgba(56, 189, 248, 0.2)',
-    border: 'rgba(148, 163, 184, 0.16)',
+    surface: 'rgba(8, 14, 26, 0.62)',
+    surfaceHover: 'rgba(14, 24, 44, 0.72)',
+    surfaceActive: 'rgba(56, 189, 248, 0.24)',
+    border: 'rgba(148, 163, 184, 0.20)',
     textPrimary: '#F8FAFC',
-    textSecondary: 'rgba(226, 232, 240, 0.74)',
-    textMuted: 'rgba(148, 163, 184, 0.62)',
+    textSecondary: 'rgba(226, 232, 240, 0.82)',
+    textMuted: 'rgba(186, 204, 224, 0.68)',
     primaryBtnBg: '#F8FAFC',
     primaryBtnText: '#080E1A',
     accent: '#38BDF8',
@@ -182,4 +182,48 @@ export const STUDY_QUOTES: Array<{ text: string; author?: string }> = [
   { text: 'Derin odak, modern dünyanın süper gücüdür.' },
   { text: 'Her biten oturum, zihnini bir adım daha berraklaştırır.' },
   { text: 'Düzenli mola veren zihin, daha uzun süre keskin kalır.' },
+  { text: 'Zor görünen konular, parçalandığında sadece alışkanlık meselesidir.' },
+  { text: 'Bugün ektiğin odak dakikaları, yarınki başarının sessiz temelidir.' },
+  { text: 'Disiplin, motivasyonun bittiği yerde devreye girer.' },
+  { text: 'Kendine verdiğin sözleri tutmak en güçlü özgüven kaynağıdır.' },
+  { text: 'Bir saatlik derin çalışma, dört saatlik dağınık çabadan değerlidir.' },
+  { text: 'Sabırla tekrar edilen her bilgi kalıcı ustalığa dönüşür.' },
+  { text: 'Dikkati korumak, zamanı korumaktır.' },
+  { text: 'Yavaş ilerlemekten korkma; durmaktan kork.' },
+  { text: 'Kar taneleri gibi küçük çabalar birikince dağı kaplar.' },
+  { text: 'Başlamak işin yarısıdır; devam etmek ise ustalığın tamamı.' },
+  { text: 'Odaklandığın her an, gelecekteki kendine bıraktığın bir hediyedir.' },
+  { text: 'En uzun yolculuklar bile tek bir dikkatli adımla başlar.' },
 ];
+
+const LAST_QUOTE_KEY = 'timer_last_quote_idx_v1';
+
+export function pickNextLaunchQuoteIndex(total: number, storage?: Pick<Storage, 'getItem' | 'setItem'>): number {
+  if (total <= 1) return 0;
+  const store = storage ?? (typeof window !== 'undefined' ? window.localStorage : undefined);
+  let lastIdx = -1;
+  try {
+    const raw = store?.getItem(LAST_QUOTE_KEY);
+    if (raw !== null && raw !== undefined) {
+      const parsed = parseInt(raw, 10);
+      if (Number.isFinite(parsed) && parsed >= 0 && parsed < total) {
+        lastIdx = parsed;
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+
+  const candidates: number[] = [];
+  for (let i = 0; i < total; i += 1) {
+    if (i !== lastIdx) candidates.push(i);
+  }
+  const nextIdx = candidates[Math.floor(Math.random() * candidates.length)];
+
+  try {
+    store?.setItem(LAST_QUOTE_KEY, String(nextIdx));
+  } catch {
+    // Ignore storage write errors
+  }
+  return nextIdx;
+}
