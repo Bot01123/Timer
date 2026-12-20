@@ -142,7 +142,10 @@ function createTray() {
     const modeLabel = typeof safePayload.modeLabel === 'string' ? safePayload.modeLabel : 'Odak';
 
     if (tray) {
-      tray.setTitle(isRunning && formatted ? ` ${formatted}` : '');
+      tray.setToolTip(isRunning && formatted ? `${formatted} — ${modeLabel} | Timer` : 'Timer');
+      if (process.platform === 'darwin') {
+        tray.setTitle(isRunning && formatted ? ` ${formatted}` : '');
+      }
       updateMenu({ formatted, isRunning, modeLabel });
     }
     if (process.platform === 'darwin' && app.dock) {
@@ -152,26 +155,31 @@ function createTray() {
 }
 
 function createAppMenu() {
+  const isMac = process.platform === 'darwin';
   const template = [
-    {
-      label: app.name,
-      submenu: [
-        { role: 'about', label: 'Timer Hakkında' },
-        { type: 'separator' },
-        { role: 'hide', label: 'Gizle' },
-        { role: 'hideOthers', label: 'Diğerlerini Gizle' },
-        { role: 'unhide', label: 'Tümünü Göster' },
-        { type: 'separator' },
-        {
-          label: 'Çıkış',
-          accelerator: 'CommandOrControl+Q',
-          click: () => {
-            isQuitting = true;
-            app.quit();
+    ...(isMac
+      ? [
+          {
+            label: app.name,
+            submenu: [
+              { role: 'about', label: 'Timer Hakkında' },
+              { type: 'separator' },
+              { role: 'hide', label: 'Gizle' },
+              { role: 'hideOthers', label: 'Diğerlerini Gizle' },
+              { role: 'unhide', label: 'Tümünü Göster' },
+              { type: 'separator' },
+              {
+                label: 'Çıkış',
+                accelerator: 'CommandOrControl+Q',
+                click: () => {
+                  isQuitting = true;
+                  app.quit();
+                },
+              },
+            ],
           },
-        },
-      ],
-    },
+        ]
+      : []),
     {
       label: 'Zamanlayıcı',
       submenu: [
