@@ -19,6 +19,15 @@ import type {
   TimerStyleVariant,
 } from '../types/study';
 import { ALARM_SOUNDS, AMBIENT_SOUNDS, audioEngine } from '../utils/audioEngine';
+import { BACKGROUNDS } from '../utils/backgrounds';
+import {
+  AMBIENT_EFFECT_LABELS,
+  getLocalizedAlarmLabel,
+  getLocalizedAmbientLabel,
+  getLocalizedSubjectName,
+  getLocalizedThemeName,
+  UI_TEXT,
+} from '../utils/i18n';
 import { THEMES } from '../utils/themes';
 import type { ActiveToolPanel } from './TimerStage';
 
@@ -57,6 +66,8 @@ export function ToolDrawers({
 }: ToolDrawersProps) {
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskSubject, setNewTaskSubject] = useState(settings.activeSubjectId);
+  const lang = settings.language;
+  const d = UI_TEXT[lang].drawers;
 
   if (!panel) return null;
 
@@ -69,10 +80,10 @@ export function ToolDrawers({
   };
 
   const titles: Record<Exclude<ActiveToolPanel, null>, string> = {
-    tasks: 'Odak Görevleri',
-    sound: 'Ortam Sesleri & Alarm',
-    style: 'Görünüm & Tema',
-    room: 'Odak Odası Ayarları',
+    tasks: d.tasks,
+    sound: d.sound,
+    style: d.style,
+    room: d.room,
   };
 
   return (
@@ -119,8 +130,8 @@ export function ToolDrawers({
                     type="text"
                     value={newTaskTitle}
                     onChange={(e) => setNewTaskTitle(e.target.value)}
-                    placeholder="Yeni görev ekle..."
-                    aria-label="Yeni görev"
+                    placeholder={d.newTaskPlaceholder}
+                    aria-label={d.newTaskPlaceholder}
                     className="flex-1 rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none"
                     style={{
                       backgroundColor: 'var(--st-surface)',
@@ -130,7 +141,7 @@ export function ToolDrawers({
                   />
                   <button
                     type="submit"
-                    aria-label="Görev ekle"
+                    aria-label={d.newTaskPlaceholder}
                     className="flex h-[42px] w-[42px] items-center justify-center rounded-xl shrink-0 cursor-pointer transition-opacity hover:opacity-90"
                     style={{ backgroundColor: 'var(--st-btn-bg)', color: 'var(--st-btn-text)' }}
                   >
@@ -140,7 +151,7 @@ export function ToolDrawers({
                 <select
                   value={newTaskSubject}
                   onChange={(e) => setNewTaskSubject(e.target.value)}
-                  aria-label="Görev dersi"
+                  aria-label="Subject"
                   className="w-full rounded-xl border px-3 py-2 text-xs focus:outline-none"
                   style={{
                     backgroundColor: 'var(--st-surface)',
@@ -150,7 +161,7 @@ export function ToolDrawers({
                 >
                   {subjects.map((sub) => (
                     <option key={sub.id} value={sub.id} style={{ backgroundColor: '#18181b', color: '#fff' }}>
-                      {sub.name}
+                      {getLocalizedSubjectName(sub, lang)}
                     </option>
                   ))}
                 </select>
@@ -159,7 +170,7 @@ export function ToolDrawers({
               <div className="divide-y" style={{ borderColor: 'var(--st-border)' }}>
                 {tasks.length === 0 ? (
                   <p className="py-8 text-center text-sm" style={{ color: 'var(--st-text-muted)' }}>
-                    Henüz görev yok. Yukarıdan ilk hedefini ekle.
+                    {d.emptyTasks}
                   </p>
                 ) : (
                   tasks.map((task) => {
@@ -196,11 +207,11 @@ export function ToolDrawers({
                             {task.title}
                           </p>
                           <p className="mt-1 text-xs flex items-center gap-1.5" style={{ color: 'var(--st-text-muted)' }}>
-                            <span>{subj?.name ?? 'Genel'}</span>
+                            <span>{getLocalizedSubjectName(subj, lang)}</span>
                             {isActive && (
                               <>
                                 <span>·</span>
-                                <span style={{ color: 'var(--st-accent)' }}>Aktif odak</span>
+                                <span style={{ color: 'var(--st-accent)' }}>{d.activeFocus}</span>
                               </>
                             )}
                           </p>
@@ -226,7 +237,7 @@ export function ToolDrawers({
             <>
               <div className="flex items-center justify-between">
                 <p className="text-xs" style={{ color: 'var(--st-text-secondary)' }}>
-                  Çevrimdışı sentezlenen sesleri karıştırabilirsin
+                  {d.synthHint}
                 </p>
                 <button
                   type="button"
@@ -235,7 +246,7 @@ export function ToolDrawers({
                   style={{ borderColor: 'var(--st-border)', color: 'var(--st-text-secondary)' }}
                 >
                   <VolumeX className="h-3 w-3" />
-                  <span>Sustur</span>
+                  <span>{d.muteAll}</span>
                 </button>
               </div>
 
@@ -253,7 +264,7 @@ export function ToolDrawers({
                           style={{ color: active ? 'var(--st-text-primary)' : 'var(--st-text-secondary)' }}
                         >
                           <Volume2 className="h-3.5 w-3.5" style={{ color: active ? 'var(--st-accent)' : 'var(--st-text-muted)' }} />
-                          <span>{sound.label}</span>
+                          <span>{getLocalizedAmbientLabel(sound.id, sound.label, lang)}</span>
                         </button>
                         <span className="tabular-nums font-mono" style={{ color: 'var(--st-text-muted)' }}>
                           {Math.round(vol * 100)}%
@@ -278,7 +289,7 @@ export function ToolDrawers({
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium flex items-center gap-2">
                     <Bell className="h-4 w-4" style={{ color: 'var(--st-accent)' }} />
-                    Süre Sonu Alarmı
+                    {d.alarmTitle}
                   </span>
                   <button
                     type="button"
@@ -286,7 +297,7 @@ export function ToolDrawers({
                     className="rounded-full border px-3 py-1 text-xs font-medium cursor-pointer"
                     style={{ borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
                   >
-                    Dene
+                    {d.test}
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -307,13 +318,13 @@ export function ToolDrawers({
                           color: active ? 'var(--st-text-primary)' : 'var(--st-text-secondary)',
                         }}
                       >
-                        {alarm.label}
+                        {getLocalizedAlarmLabel(alarm.id as AlarmSoundId, alarm.label, lang)}
                       </button>
                     );
                   })}
                 </div>
                 <div className="flex items-center justify-between text-xs pt-1">
-                  <span style={{ color: 'var(--st-text-secondary)' }}>Alarm seviyesi</span>
+                  <span style={{ color: 'var(--st-text-secondary)' }}>{d.alarmVolume}</span>
                   <span className="tabular-nums font-mono" style={{ color: 'var(--st-text-muted)' }}>
                     {Math.round(settings.alarmVolume * 100)}%
                   </span>
@@ -337,14 +348,14 @@ export function ToolDrawers({
               {/* Digit Style */}
               <div className="space-y-2.5">
                 <p className="text-xs font-medium" style={{ color: 'var(--st-text-secondary)' }}>
-                  Zamanlayıcı Stili
+                  {d.timerStyle}
                 </p>
                 <div className="grid grid-cols-3 gap-2">
                   {(
                     [
-                      { id: 'classic', label: 'Klasik', preview: '25:00' },
-                      { id: 'flip', label: 'Flip Saat', preview: '25 | 00' },
-                      { id: 'studio', label: 'Stüdyo', preview: '◯ 25' },
+                      { id: 'classic', label: d.classic, preview: '25:00' },
+                      { id: 'flip', label: d.flip, preview: '25 | 00' },
+                      { id: 'studio', label: d.studio, preview: '◯ 25' },
                     ] as Array<{ id: TimerStyleVariant; label: string; preview: string }>
                   ).map((item) => {
                     const active = settings.timerStyle === item.id;
@@ -369,17 +380,58 @@ export function ToolDrawers({
                 </div>
               </div>
 
+              {/* Background Picker */}
+              <div className="space-y-2.5">
+                <p className="text-xs font-medium" style={{ color: 'var(--st-text-secondary)' }}>
+                  {d.background}
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {BACKGROUNDS.map((bg) => {
+                    const active = settings.backgroundId === bg.id;
+                    return (
+                      <button
+                        key={bg.id}
+                        type="button"
+                        onClick={() =>
+                          onUpdateSettings({
+                            backgroundId: bg.id,
+                            ambientEffect:
+                              bg.id === 'snow' || bg.id === 'aurora'
+                                ? 'snow'
+                                : bg.id === 'rainy-window'
+                                  ? 'rain-glass'
+                                  : bg.id === 'forest'
+                                    ? 'fireflies'
+                                    : 'none',
+                          })
+                        }
+                        className="relative overflow-hidden rounded-xl border text-left cursor-pointer"
+                        style={{ borderColor: active ? 'var(--st-accent)' : 'var(--st-border)' }}
+                      >
+                        <div
+                          className="h-12 w-full bg-cover bg-center"
+                          style={{ backgroundImage: bg.image ? `url(${bg.image})` : bg.previewGradient }}
+                        />
+                        <div className="px-2.5 py-1.5 text-[11px] font-medium truncate" style={{ backgroundColor: 'var(--st-nav-bg)' }}>
+                          {bg.label[lang]}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Digit Size */}
               <div className="space-y-2.5">
                 <p className="text-xs font-medium" style={{ color: 'var(--st-text-secondary)' }}>
-                  Rakam Boyutu
+                  {d.digitSize}
                 </p>
                 <div className="grid grid-cols-3 gap-1.5 rounded-xl p-1 border" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
                   {(
                     [
-                      { id: 'small', label: 'Küçük' },
-                      { id: 'medium', label: 'Orta' },
-                      { id: 'large', label: 'Büyük' },
+                      { id: 'small', label: d.small },
+                      { id: 'medium', label: d.medium },
+                      { id: 'large', label: d.large },
                     ] as Array<{ id: DigitSize; label: string }>
                   ).map((sz) => {
                     const active = settings.digitSize === sz.id;
@@ -404,7 +456,7 @@ export function ToolDrawers({
               {/* Themes */}
               <div className="space-y-2.5">
                 <p className="text-xs font-medium" style={{ color: 'var(--st-text-secondary)' }}>
-                  Renk Teması
+                  {d.theme}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   {THEMES.map((theme) => {
@@ -424,7 +476,9 @@ export function ToolDrawers({
                           className="h-5 w-5 rounded-full shrink-0 border border-white/20"
                           style={{ background: theme.swatch }}
                         />
-                        <span className="text-xs font-medium truncate">{theme.name}</span>
+                        <span className="text-xs font-medium truncate">
+                          {getLocalizedThemeName(theme.id, theme.name, lang)}
+                        </span>
                       </button>
                     );
                   })}
@@ -434,30 +488,23 @@ export function ToolDrawers({
               {/* Ambient Effect */}
               <div className="space-y-2.5">
                 <p className="text-xs font-medium" style={{ color: 'var(--st-text-secondary)' }}>
-                  Köşe Atmosferi
+                  {d.ambientEffect}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
-                  {(
-                    [
-                      { id: 'none', label: 'Kapalı' },
-                      { id: 'snow', label: 'Kar Yağışı' },
-                      { id: 'fireflies', label: 'Işık Parçacıkları' },
-                      { id: 'rain-glass', label: 'Yağmur Damlaları' },
-                    ] as Array<{ id: AmbientEffect; label: string }>
-                  ).map((fx) => {
-                    const active = settings.ambientEffect === fx.id;
+                  {(['none', 'snow', 'fireflies', 'rain-glass'] as AmbientEffect[]).map((fx) => {
+                    const active = settings.ambientEffect === fx;
                     return (
                       <button
-                        key={fx.id}
+                        key={fx}
                         type="button"
-                        onClick={() => onUpdateSettings({ ambientEffect: fx.id })}
+                        onClick={() => onUpdateSettings({ ambientEffect: fx })}
                         className="rounded-xl border px-3 py-2 text-xs font-medium transition-colors cursor-pointer"
                         style={{
                           backgroundColor: active ? 'var(--st-surface-active)' : 'var(--st-surface)',
                           borderColor: active ? 'var(--st-accent)' : 'var(--st-border)',
                         }}
                       >
-                        {fx.label}
+                        {AMBIENT_EFFECT_LABELS[fx][lang]}
                       </button>
                     );
                   })}
@@ -468,17 +515,17 @@ export function ToolDrawers({
               <div className="space-y-3 pt-2 border-t" style={{ borderColor: 'var(--st-border)' }}>
                 {[
                   {
-                    label: '24 saat formatı (Saat modu)',
+                    label: d.clock24h,
                     checked: settings.use24HourClock,
                     onChange: (v: boolean) => onUpdateSettings({ use24HourClock: v }),
                   },
                   {
-                    label: 'Saat modunda saniyeleri göster',
+                    label: d.clockSeconds,
                     checked: settings.showSecondsInClock,
                     onChange: (v: boolean) => onUpdateSettings({ showSecondsInClock: v }),
                   },
                   {
-                    label: 'Motivasyon sözlerini göster',
+                    label: d.showQuotes,
                     checked: settings.showQuotes,
                     onChange: (v: boolean) => onUpdateSettings({ showQuotes: v }),
                   },
@@ -501,7 +548,7 @@ export function ToolDrawers({
             <>
               <div className="space-y-3">
                 <p className="text-xs font-medium" style={{ color: 'var(--st-text-secondary)' }}>
-                  Pomodoro Aralıkları (dakika)
+                  {d.pomoIntervals}
                 </p>
                 <div className="grid grid-cols-3 gap-2">
                   {[
@@ -533,7 +580,7 @@ export function ToolDrawers({
                 </div>
                 <div className="grid grid-cols-3 gap-2 pt-1">
                   <label className="space-y-1 text-xs">
-                    <span style={{ color: 'var(--st-text-muted)' }}>Odak</span>
+                    <span style={{ color: 'var(--st-text-muted)' }}>{d.focusLabel}</span>
                     <input
                       type="number"
                       min={1}
@@ -545,7 +592,7 @@ export function ToolDrawers({
                     />
                   </label>
                   <label className="space-y-1 text-xs">
-                    <span style={{ color: 'var(--st-text-muted)' }}>Kısa mola</span>
+                    <span style={{ color: 'var(--st-text-muted)' }}>{d.shortBreakLabel}</span>
                     <input
                       type="number"
                       min={1}
@@ -557,7 +604,7 @@ export function ToolDrawers({
                     />
                   </label>
                   <label className="space-y-1 text-xs">
-                    <span style={{ color: 'var(--st-text-muted)' }}>Uzun mola</span>
+                    <span style={{ color: 'var(--st-text-muted)' }}>{d.longBreakLabel}</span>
                     <input
                       type="number"
                       min={1}
@@ -573,10 +620,10 @@ export function ToolDrawers({
 
               <div className="space-y-3 pt-4 border-t" style={{ borderColor: 'var(--st-border)' }}>
                 <p className="text-xs font-medium" style={{ color: 'var(--st-text-secondary)' }}>
-                  MacBook Air M1 Odak Ayarları
+                  {d.macFocusSettings}
                 </p>
                 <label className="flex items-center justify-between gap-3 cursor-pointer text-xs">
-                  <span style={{ color: 'var(--st-text-secondary)' }}>Ekranı açık tut (Wake Lock)</span>
+                  <span style={{ color: 'var(--st-text-secondary)' }}>{d.keepAwake}</span>
                   <input
                     type="checkbox"
                     checked={settings.keepScreenAwake}
@@ -585,7 +632,7 @@ export function ToolDrawers({
                   />
                 </label>
                 <label className="flex items-center justify-between gap-3 cursor-pointer text-xs">
-                  <span style={{ color: 'var(--st-text-secondary)' }}>Mola otomatik başlasın</span>
+                  <span style={{ color: 'var(--st-text-secondary)' }}>{d.autoBreak}</span>
                   <input
                     type="checkbox"
                     checked={settings.pomodoro.autoStartBreaks}
@@ -594,7 +641,7 @@ export function ToolDrawers({
                   />
                 </label>
                 <label className="flex items-center justify-between gap-3 cursor-pointer text-xs">
-                  <span style={{ color: 'var(--st-text-secondary)' }}>Odak otomatik başlasın</span>
+                  <span style={{ color: 'var(--st-text-secondary)' }}>{d.autoFocus}</span>
                   <input
                     type="checkbox"
                     checked={settings.pomodoro.autoStartFocus}
@@ -604,7 +651,7 @@ export function ToolDrawers({
                 </label>
                 <div className="flex items-center justify-between pt-1">
                   <span className="text-xs" style={{ color: 'var(--st-text-secondary)' }}>
-                    macOS masaüstü bildirimi
+                    {d.desktopNotif}
                   </span>
                   <button
                     type="button"
@@ -612,18 +659,18 @@ export function ToolDrawers({
                     className="rounded-full border px-3 py-1.5 text-xs font-medium cursor-pointer"
                     style={{ borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
                   >
-                    {settings.enableNotifications ? 'Aktif' : 'İzin Ver'}
+                    {settings.enableNotifications ? d.active : d.allow}
                   </button>
                 </div>
               </div>
 
               <div className="space-y-3 pt-4 border-t" style={{ borderColor: 'var(--st-border)' }}>
                 <p className="text-xs font-medium" style={{ color: 'var(--st-text-secondary)' }}>
-                  Hedefler
+                  {d.goals}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <label className="space-y-1 text-xs">
-                    <span style={{ color: 'var(--st-text-muted)' }}>Günlük (dk)</span>
+                    <span style={{ color: 'var(--st-text-muted)' }}>{d.dailyGoal}</span>
                     <input
                       type="number"
                       min={15}
@@ -635,7 +682,7 @@ export function ToolDrawers({
                     />
                   </label>
                   <label className="space-y-1 text-xs">
-                    <span style={{ color: 'var(--st-text-muted)' }}>Haftalık (saat)</span>
+                    <span style={{ color: 'var(--st-text-muted)' }}>{d.weeklyGoal}</span>
                     <input
                       type="number"
                       min={1}

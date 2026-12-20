@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { DigitSize, TimerStyleVariant } from '../types/study';
+import type { AppLanguage, DigitSize, TimerStyleVariant } from '../types/study';
+import { UI_TEXT } from '../utils/i18n';
 import { pad2, splitSeconds } from '../utils/timerLogic';
 
 interface FlipCardProps {
@@ -122,6 +123,7 @@ interface TimerDigitsProps {
   isClockMode?: boolean;
   ampmLabel?: string;
   showSeconds?: boolean;
+  language?: AppLanguage;
   onChangeDuration?: (seconds: number) => void;
 }
 
@@ -135,10 +137,12 @@ export function TimerDigits({
   isClockMode = false,
   ampmLabel,
   showSeconds = true,
+  language = 'tr',
   onChangeDuration,
 }: TimerDigitsProps) {
   const { hours, minutes, seconds } = splitSeconds(totalSeconds);
   const showHours = forceShowHours || hours > 0 || editable;
+  const st = UI_TEXT[language].stage;
 
   const classicFontSize =
     digitSize === 'small'
@@ -173,9 +177,9 @@ export function TimerDigits({
 
   if (styleVariant === 'flip') {
     const units: Array<{ value: string; label?: string }> = [];
-    if (showHours) units.push({ value: pad2(hours), label: isClockMode ? undefined : 'Saat' });
-    units.push({ value: pad2(minutes), label: isClockMode ? undefined : 'Dakika' });
-    if (showSeconds) units.push({ value: pad2(seconds), label: isClockMode ? undefined : 'Saniye' });
+    if (showHours) units.push({ value: pad2(hours), label: isClockMode ? undefined : st.hours });
+    units.push({ value: pad2(minutes), label: isClockMode ? undefined : st.minutes });
+    if (showSeconds) units.push({ value: pad2(seconds), label: isClockMode ? undefined : st.seconds });
 
     return (
       <div className="flex flex-col items-center">
@@ -209,7 +213,11 @@ export function TimerDigits({
         </div>
         {editable && (
           <div className="mt-4 flex items-center gap-3 text-xs" style={{ color: 'var(--st-text-muted)' }}>
-            <span>Süre ayarlamak için aşağıdan hazır değer seçin veya Klasik stilde doğrudan yazın</span>
+            <span>
+              {language === 'en'
+                ? 'Choose a preset below or switch to Classic style to type a custom duration'
+                : 'Süre ayarlamak için aşağıdan hazır değer seçin veya Klasik stilde doğrudan yazın'}
+            </span>
           </div>
         )}
       </div>
@@ -225,14 +233,14 @@ export function TimerDigits({
               <input
                 type="text"
                 inputMode="numeric"
-                aria-label="Saat"
+                aria-label={st.hours}
                 value={pad2(hours)}
                 onChange={(e) => updatePart('h', e.target.value)}
                 className="w-[1.8em] bg-transparent text-center font-display font-medium tracking-[-0.04em] tabular-nums leading-none focus:outline-none focus:opacity-90 rounded-2xl transition-colors hover:bg-white/[0.04] focus:bg-white/[0.06]"
                 style={{ fontSize: classicFontSize, color: 'var(--st-text-primary)' }}
               />
               <span className="mt-2 text-xs font-medium" style={{ color: 'var(--st-text-muted)' }}>
-                Saat
+                {st.hours}
               </span>
             </div>
             <span
@@ -246,14 +254,14 @@ export function TimerDigits({
               <input
                 type="text"
                 inputMode="numeric"
-                aria-label="Dakika"
+                aria-label={st.minutes}
                 value={pad2(minutes)}
                 onChange={(e) => updatePart('m', e.target.value)}
                 className="w-[1.8em] bg-transparent text-center font-display font-medium tracking-[-0.04em] tabular-nums leading-none focus:outline-none focus:opacity-90 rounded-2xl transition-colors hover:bg-white/[0.04] focus:bg-white/[0.06]"
                 style={{ fontSize: classicFontSize, color: 'var(--st-text-primary)' }}
               />
               <span className="mt-2 text-xs font-medium" style={{ color: 'var(--st-text-muted)' }}>
-                Dakika
+                {st.minutes}
               </span>
             </div>
             <span
@@ -267,14 +275,14 @@ export function TimerDigits({
               <input
                 type="text"
                 inputMode="numeric"
-                aria-label="Saniye"
+                aria-label={st.seconds}
                 value={pad2(seconds)}
                 onChange={(e) => updatePart('s', e.target.value)}
                 className="w-[1.8em] bg-transparent text-center font-display font-medium tracking-[-0.04em] tabular-nums leading-none focus:outline-none focus:opacity-90 rounded-2xl transition-colors hover:bg-white/[0.04] focus:bg-white/[0.06]"
                 style={{ fontSize: classicFontSize, color: 'var(--st-text-primary)' }}
               />
               <span className="mt-2 text-xs font-medium" style={{ color: 'var(--st-text-muted)' }}>
-                Saniye
+                {st.seconds}
               </span>
             </div>
           </div>
@@ -356,7 +364,7 @@ export function TimerDigits({
               <input
                 type="text"
                 inputMode="numeric"
-                aria-label="Saat"
+                aria-label={st.hours}
                 value={pad2(hours)}
                 onChange={(e) => updatePart('h', e.target.value)}
                 className="w-[1.6em] bg-transparent text-center focus:outline-none rounded-lg hover:bg-white/[0.05]"
@@ -365,7 +373,7 @@ export function TimerDigits({
               <input
                 type="text"
                 inputMode="numeric"
-                aria-label="Dakika"
+                aria-label={st.minutes}
                 value={pad2(minutes)}
                 onChange={(e) => updatePart('m', e.target.value)}
                 className="w-[1.6em] bg-transparent text-center focus:outline-none rounded-lg hover:bg-white/[0.05]"
@@ -374,7 +382,7 @@ export function TimerDigits({
               <input
                 type="text"
                 inputMode="numeric"
-                aria-label="Saniye"
+                aria-label={st.seconds}
                 value={pad2(seconds)}
                 onChange={(e) => updatePart('s', e.target.value)}
                 className="w-[1.6em] bg-transparent text-center focus:outline-none rounded-lg hover:bg-white/[0.05]"

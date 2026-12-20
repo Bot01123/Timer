@@ -28,11 +28,12 @@ import {
   sessionsToCSV,
   toLocalDateKey,
 } from '../utils/timerLogic';
+import { getLocalizedSubjectName, localizePlantStage } from '../utils/i18n';
 import { SUBJECT_COLORS } from '../utils/themes';
 import { StudyPlantView } from './StudyPlantView';
 
 interface ProgressViewsProps {
-  view: Exclude<AppView, 'timer'>;
+  view: Exclude<AppView, 'timer' | 'settings'>;
   onSelectView: (view: AppView) => void;
   subjects: SubjectLabel[];
   sessions: StudySession[];
@@ -54,7 +55,7 @@ interface ProgressViewsProps {
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
 }
 
-const SUB_TABS: Array<{ id: Exclude<AppView, 'timer'>; label: string }> = [
+const SUB_TABS_TR: Array<{ id: Exclude<AppView, 'timer' | 'settings'>; label: string }> = [
   { id: 'dashboard', label: 'Özet' },
   { id: 'analytics', label: 'Analitik' },
   { id: 'sessions', label: 'Oturumlar' },
@@ -62,6 +63,16 @@ const SUB_TABS: Array<{ id: Exclude<AppView, 'timer'>; label: string }> = [
   { id: 'habits', label: 'Alışkanlıklar' },
   { id: 'labels', label: 'Dersler' },
   { id: 'plant', label: 'Çalışma Bitkisi' },
+];
+
+const SUB_TABS_EN: Array<{ id: Exclude<AppView, 'timer' | 'settings'>; label: string }> = [
+  { id: 'dashboard', label: 'Overview' },
+  { id: 'analytics', label: 'Analytics' },
+  { id: 'sessions', label: 'Sessions' },
+  { id: 'planner', label: 'Planner' },
+  { id: 'habits', label: 'Habits' },
+  { id: 'labels', label: 'Subjects' },
+  { id: 'plant', label: 'Study Plant' },
 ];
 
 export function ProgressViews({
@@ -165,13 +176,26 @@ export function ProgressViews({
 
   const weekDays = useMemo(() => getCurrentWeekDays(), []);
 
+  const lang = settings.language;
+  const isEn = lang === 'en';
+  const locale = isEn ? 'en-US' : 'tr-TR';
+  const subTabs = isEn ? SUB_TABS_EN : SUB_TABS_TR;
+  const fmtDur = (sec: number) => {
+    const raw = formatDurationShort(sec);
+    if (!isEn) return raw;
+    return raw.replace(' sa', 'h').replace(' dk', 'm').replace(' sn', 's');
+  };
+  const modeText = (m: StudySession['mode']) =>
+    m === 'pomodoro' ? 'Pomodoro' : m === 'stopwatch' ? (isEn ? 'Stopwatch' : 'Kronometre') : isEn ? 'Timer' : 'Zamanlayıcı';
+  const localizedPlant = useMemo(() => localizePlantStage(plantStage, lang), [plantStage, lang]);
+
   const handleExportCSV = () => {
     const csv = sessionsToCSV(filteredSessions, subjects);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `timer-oturumlar-${todayKey}.csv`;
+    link.download = `timer-${isEn ? 'sessions' : 'oturumlar'}-${todayKey}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -222,7 +246,7 @@ export function ProgressViews({
     <main className="relative z-10 mx-auto w-full max-w-5xl px-4 sm:px-8 pt-6 pb-20">
       {/* Sub Navigation Tabs */}
       <div className="mb-6 flex items-center gap-1 overflow-x-auto border-b pb-3" style={{ borderColor: 'var(--st-border)' }}>
-        {SUB_TABS.map((tab) => {
+        {subTabs.map((tab) => {
           const active = view === tab.id;
           return (
             <button
@@ -246,9 +270,13 @@ export function ProgressViews({
         <div className="st-fade-up space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">Çalışma Özeti</h1>
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
+                {isEn ? 'Study Overview' : 'Çalışma Özeti'}
+              </h1>
               <p className="mt-1 text-sm" style={{ color: 'var(--st-text-secondary)' }}>
-                Günlük ve haftalık odak ilerlemen yerel olarak cihazında saklanır.
+                {isEn
+                  ? 'Daily and weekly focus progress is stored locally on your device.'
+                  : 'Günlük ve haftalık odak ilerlemen yerel olarak cihazında saklanır.'}
               </p>
             </div>
             <button
@@ -258,17 +286,37 @@ export function ProgressViews({
               style={{ backgroundColor: 'var(--st-btn-bg)', color: 'var(--st-btn-text)' }}
             >
               <Play className="h-3.5 w-3.5 fill-current" />
-              <span>Odak Başlat</span>
+              <span>{isEn ? 'Start Focus' : 'Odak Başlat'}</span>
             </button>
           </div>
 
           {/* 4-column flat stat strip */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { label: 'Bugün', value: formatDurationShort(todaySeconds), sub: `Hedef %${dailyPct} (${settings.dailyGoalMinutes} dk)` },
-              { label: 'Son 7 Gün', value: formatDurationShort(weekSeconds), sub: `Haftalık %${weeklyPct} (${settings.weeklyGoalHours} sa)` },
-              { label: 'Güncel Seri', value: `${streak} gün`, sub: 'Ardışık çalışma günü' },
-              { label: 'Tamamlanan Görev', value: `${completedTasksCount} / ${tasks.length}`, sub: `${plantStage.title} aşaması` },
+              {
+                label: isEn ? 'Today' : 'Bugün',
+                value: fmtDur(todaySeconds),
+                sub: isEn
+                  ? `Goal ${dailyPct}% (${settings.dailyGoalMinutes} min)`
+                  : `Hedef %${dailyPct} (${settings.dailyGoalMinutes} dk)`,
+              },
+              {
+                label: isEn ? 'Last 7 Days' : 'Son 7 Gün',
+                value: fmtDur(weekSeconds),
+                sub: isEn
+                  ? `Weekly ${weeklyPct}% (${settings.weeklyGoalHours} h)`
+                  : `Haftalık %${weeklyPct} (${settings.weeklyGoalHours} sa)`,
+              },
+              {
+                label: isEn ? 'Current Streak' : 'Güncel Seri',
+                value: isEn ? `${streak} days` : `${streak} gün`,
+                sub: isEn ? 'Consecutive study days' : 'Ardışık çalışma günü',
+              },
+              {
+                label: isEn ? 'Completed Tasks' : 'Tamamlanan Görev',
+                value: `${completedTasksCount} / ${tasks.length}`,
+                sub: isEn ? `${localizedPlant.title} stage` : `${localizedPlant.title} aşaması`,
+              },
             ].map((stat) => (
               <div
                 key={stat.label}
@@ -295,20 +343,25 @@ export function ProgressViews({
               style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}
             >
               <div className="flex items-center justify-between mb-6">
-                <h2 className="font-display text-base font-semibold">Son 7 Günlük Çalışma</h2>
+                <h2 className="font-display text-base font-semibold">
+                  {isEn ? 'Last 7 Days Focus' : 'Son 7 Günlük Çalışma'}
+                </h2>
                 <span className="text-xs tabular-nums" style={{ color: 'var(--st-text-muted)' }}>
-                  Dakika bazında
+                  {isEn ? 'In minutes' : 'Dakika bazında'}
                 </span>
               </div>
               <div className="grid grid-cols-7 gap-3 items-end h-44">
                 {weekBuckets.map((b) => {
                   const pct = Math.max(b.minutes > 0 ? 10 : 3, Math.round((b.minutes / maxWeekBucketMin) * 100));
+                  const shortDay = isEn
+                    ? new Date(`${b.dateKey}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })
+                    : b.label;
                   return (
                     <div key={b.dateKey} className="flex flex-col items-center h-full justify-end gap-2">
                       <div className="w-full flex-1 flex flex-col justify-end items-center gap-1.5">
                         {b.minutes > 0 && (
                           <span className="text-[11px] font-mono tabular-nums" style={{ color: 'var(--st-text-secondary)' }}>
-                            {b.minutes}d
+                            {b.minutes}{isEn ? 'm' : 'd'}
                           </span>
                         )}
                         <div
@@ -327,7 +380,7 @@ export function ProgressViews({
                         className="text-xs font-medium"
                         style={{ color: b.dateKey === todayKey ? 'var(--st-text-primary)' : 'var(--st-text-muted)' }}
                       >
-                        {b.label}
+                        {shortDay}
                       </span>
                     </div>
                   );
@@ -339,10 +392,14 @@ export function ProgressViews({
               className="rounded-2xl border backdrop-blur-md p-6"
               style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}
             >
-              <h2 className="font-display text-base font-semibold mb-5">Ders Dağılımı</h2>
+              <h2 className="font-display text-base font-semibold mb-5">
+                {isEn ? 'Subject Breakdown' : 'Ders Dağılımı'}
+              </h2>
               {sessions.length === 0 ? (
                 <p className="py-10 text-center text-xs leading-relaxed" style={{ color: 'var(--st-text-muted)' }}>
-                  Henüz ders kaydı yok. İlk oturumunu tamamladığında dağılım burada görünecek.
+                  {isEn
+                    ? 'No sessions yet. Complete your first session to see the breakdown.'
+                    : 'Henüz ders kaydı yok. İlk oturumunu tamamladığında dağılım burada görünecek.'}
                 </p>
               ) : (
                 <div className="space-y-4">
@@ -354,10 +411,10 @@ export function ProgressViews({
                         <div className="flex items-center justify-between text-xs">
                           <span className="flex items-center gap-2 font-medium truncate">
                             <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: subject.color }} />
-                            <span className="truncate">{subject.name}</span>
+                            <span className="truncate">{getLocalizedSubjectName(subject, lang)}</span>
                           </span>
                           <span className="tabular-nums font-mono shrink-0" style={{ color: 'var(--st-text-secondary)' }}>
-                            {formatDurationShort(totalSeconds)} · %{percentage}
+                            {fmtDur(totalSeconds)} · {percentage}%
                           </span>
                         </div>
                         <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ backgroundColor: 'var(--st-border)' }}>
@@ -376,20 +433,22 @@ export function ProgressViews({
           {/* Recent Sessions Table */}
           <div className="rounded-2xl border backdrop-blur-md overflow-hidden" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
             <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: 'var(--st-border)' }}>
-              <h2 className="font-display text-base font-semibold">Son Oturumlar</h2>
+              <h2 className="font-display text-base font-semibold">
+                {isEn ? 'Recent Sessions' : 'Son Oturumlar'}
+              </h2>
               <button
                 type="button"
                 onClick={() => onSelectView('sessions')}
                 className="text-xs font-medium hover:underline cursor-pointer"
                 style={{ color: 'var(--st-accent)' }}
               >
-                Tümünü gör
+                {isEn ? 'View all' : 'Tümünü gör'}
               </button>
             </div>
             <div className="divide-y" style={{ borderColor: 'var(--st-border)' }}>
               {sessions.length === 0 ? (
                 <p className="p-8 text-center text-sm" style={{ color: 'var(--st-text-muted)' }}>
-                  Henüz kaydedilmiş çalışma oturumu yok.
+                  {isEn ? 'No study sessions recorded yet.' : 'Henüz kaydedilmiş çalışma oturumu yok.'}
                 </p>
               ) : (
                 [...sessions]
@@ -397,6 +456,7 @@ export function ProgressViews({
                   .slice(0, 5)
                   .map((s) => {
                     const subj = subjects.find((x) => x.id === s.subjectId);
+                    const sName = getLocalizedSubjectName(subj, lang);
                     return (
                       <div
                         key={s.id}
@@ -404,19 +464,19 @@ export function ProgressViews({
                         style={{ borderColor: 'var(--st-border)' }}
                       >
                         <div className="min-w-0">
-                          <p className="font-medium truncate">{s.taskTitle || subj?.name || 'Odak oturumu'}</p>
+                          <p className="font-medium truncate">{s.taskTitle || sName}</p>
                           <p className="text-xs mt-0.5 flex items-center gap-1.5" style={{ color: 'var(--st-text-muted)' }}>
-                            <span>{subj?.name ?? 'Genel'}</span>
+                            <span>{sName}</span>
                             <span>·</span>
-                            <span>{s.mode === 'pomodoro' ? 'Pomodoro' : s.mode === 'stopwatch' ? 'Kronometre' : 'Zamanlayıcı'}</span>
+                            <span>{modeText(s.mode)}</span>
                             <span>·</span>
                             <span className="tabular-nums">
-                              {new Date(s.completedAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                              {new Date(s.completedAt).toLocaleDateString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                             </span>
                           </p>
                         </div>
                         <span className="font-mono text-xs font-medium tabular-nums shrink-0" style={{ color: 'var(--st-text-primary)' }}>
-                          {formatDurationShort(s.durationSeconds)}
+                          {fmtDur(s.durationSeconds)}
                         </span>
                       </div>
                     );
@@ -432,9 +492,13 @@ export function ProgressViews({
         <div className="st-fade-up space-y-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">Analitik</h1>
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
+                {isEn ? 'Analytics' : 'Analitik'}
+              </h1>
               <p className="mt-1 text-sm" style={{ color: 'var(--st-text-secondary)' }}>
-                Zaman içindeki odak yoğunluğunu ve verimli saatlerini keşfet.
+                {isEn
+                  ? 'Explore your focus intensity and peak study hours over time.'
+                  : 'Zaman içindeki odak yoğunluğunu ve verimli saatlerini keşfet.'}
               </p>
             </div>
             <div className="flex items-center gap-1 rounded-full border p-1" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
@@ -449,19 +513,25 @@ export function ProgressViews({
                     color: rangeDays === days ? 'var(--st-text-primary)' : 'var(--st-text-secondary)',
                   }}
                 >
-                  Son {days} gün
+                  {isEn ? `Last ${days}d` : `Son ${days} gün`}
                 </button>
               ))}
             </div>
           </div>
 
           <div className="rounded-2xl border backdrop-blur-md p-6" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
-            <h2 className="font-display text-base font-semibold mb-6">Günlük Odak Grafiği ({rangeDays} gün)</h2>
+            <h2 className="font-display text-base font-semibold mb-6">
+              {isEn ? `Daily Focus Chart (${rangeDays} days)` : `Günlük Odak Grafiği (${rangeDays} gün)`}
+            </h2>
             <div className="flex items-end gap-1.5 sm:gap-2.5 h-52">
               {rangeBuckets.map((b) => {
                 const pct = Math.max(b.minutes > 0 ? 6 : 2, Math.round((b.minutes / maxBucketMin) * 100));
+                const dayLbl =
+                  rangeDays === 7 && isEn
+                    ? new Date(`${b.dateKey}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })
+                    : b.label;
                 return (
-                  <div key={b.dateKey} className="flex-1 flex flex-col items-center justify-end gap-2 h-full" title={`${b.dateKey}: ${b.minutes} dk`}>
+                  <div key={b.dateKey} className="flex-1 flex flex-col items-center justify-end gap-2 h-full" title={`${b.dateKey}: ${b.minutes} ${isEn ? 'min' : 'dk'}`}>
                     <div
                       className="w-full rounded-t-md transition-all"
                       style={{
@@ -472,7 +542,7 @@ export function ProgressViews({
                     />
                     {(rangeDays === 7 || Number(b.label) % 5 === 0 || b.dateKey === todayKey) && (
                       <span className="text-[10px] font-mono tabular-nums" style={{ color: 'var(--st-text-muted)' }}>
-                        {b.label}
+                        {dayLbl}
                       </span>
                     )}
                   </div>
@@ -482,12 +552,14 @@ export function ProgressViews({
           </div>
 
           <div className="rounded-2xl border backdrop-blur-md p-6" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
-            <h2 className="font-display text-base font-semibold mb-6">Günün En Verimli Saatleri</h2>
+            <h2 className="font-display text-base font-semibold mb-6">
+              {isEn ? 'Most Productive Hours' : 'Günün En Verimli Saatleri'}
+            </h2>
             <div className="grid grid-cols-12 sm:grid-cols-24 gap-1 items-end h-36">
               {hourly.map((mins, hour) => {
                 const pct = Math.max(mins > 0 ? 12 : 4, Math.round((mins / maxHourlyMin) * 100));
                 return (
-                  <div key={hour} className="flex flex-col items-center justify-end gap-1.5 h-full" title={`${String(hour).padStart(2, '0')}:00 — ${mins} dk`}>
+                  <div key={hour} className="flex flex-col items-center justify-end gap-1.5 h-full" title={`${String(hour).padStart(2, '0')}:00 — ${mins} ${isEn ? 'min' : 'dk'}`}>
                     <div
                       className="w-full rounded-sm"
                       style={{
@@ -514,9 +586,13 @@ export function ProgressViews({
         <div className="st-fade-up space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">Oturum Geçmişi</h1>
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
+                {isEn ? 'Session History' : 'Oturum Geçmişi'}
+              </h1>
               <p className="mt-1 text-sm" style={{ color: 'var(--st-text-secondary)' }}>
-                Toplam {filteredSessions.length} kayıt · {formatDurationShort(filteredSessions.reduce((a, b) => a + b.durationSeconds, 0))}
+                {isEn
+                  ? `${filteredSessions.length} sessions · ${fmtDur(filteredSessions.reduce((a, b) => a + b.durationSeconds, 0))}`
+                  : `Toplam ${filteredSessions.length} kayıt · ${fmtDur(filteredSessions.reduce((a, b) => a + b.durationSeconds, 0))}`}
               </p>
             </div>
             <button
@@ -526,7 +602,7 @@ export function ProgressViews({
               style={{ borderColor: 'var(--st-border)', color: 'var(--st-text-primary)', backgroundColor: 'var(--st-surface)' }}
             >
               <Download className="h-3.5 w-3.5" />
-              <span>CSV İndir</span>
+              <span>{isEn ? 'Export CSV' : 'CSV İndir'}</span>
             </button>
           </div>
 
@@ -539,20 +615,20 @@ export function ProgressViews({
             <select
               value={manualSubject}
               onChange={(e) => setManualSubject(e.target.value)}
-              aria-label="Kayıt dersi"
+              aria-label={isEn ? 'Session subject' : 'Kayıt dersi'}
               className="sm:col-span-3 rounded-xl border px-3 py-2 text-xs focus:outline-none"
               style={{ backgroundColor: 'var(--st-bg)', borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
             >
               {subjects.map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
+                <option key={s.id} value={s.id}>{getLocalizedSubjectName(s, lang)}</option>
               ))}
             </select>
             <input
               type="text"
               value={manualNote}
               onChange={(e) => setManualNote(e.target.value)}
-              placeholder="Çalışılan konu veya görev..."
-              aria-label="Çalışılan konu"
+              placeholder={isEn ? 'Topic or task studied...' : 'Çalışılan konu veya görev...'}
+              aria-label={isEn ? 'Topic studied' : 'Çalışılan konu'}
               className="sm:col-span-5 rounded-xl border px-3 py-2 text-xs focus:outline-none"
               style={{ backgroundColor: 'var(--st-bg)', borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
             />
@@ -562,8 +638,8 @@ export function ProgressViews({
               max={720}
               value={manualMinutes}
               onChange={(e) => setManualMinutes(e.target.value)}
-              aria-label="Süre (dakika)"
-              placeholder="dk"
+              aria-label={isEn ? 'Duration (minutes)' : 'Süre (dakika)'}
+              placeholder={isEn ? 'min' : 'dk'}
               className="sm:col-span-2 rounded-xl border px-3 py-2 text-xs tabular-nums focus:outline-none"
               style={{ backgroundColor: 'var(--st-bg)', borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
             />
@@ -573,7 +649,7 @@ export function ProgressViews({
               style={{ backgroundColor: 'var(--st-btn-bg)', color: 'var(--st-btn-text)' }}
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Ekle</span>
+              <span>{isEn ? 'Add' : 'Ekle'}</span>
             </button>
           </form>
 
@@ -585,8 +661,8 @@ export function ProgressViews({
                 type="text"
                 value={sessionSearch}
                 onChange={(e) => setSessionSearch(e.target.value)}
-                placeholder="Oturumlarda ara..."
-                aria-label="Oturumlarda ara"
+                placeholder={isEn ? 'Search sessions...' : 'Oturumlarda ara...'}
+                aria-label={isEn ? 'Search sessions' : 'Oturumlarda ara'}
                 className="w-full rounded-xl border pl-9 pr-3 py-2 text-xs focus:outline-none"
                 style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
               />
@@ -594,13 +670,13 @@ export function ProgressViews({
             <select
               value={sessionSubjectFilter}
               onChange={(e) => setSessionSubjectFilter(e.target.value)}
-              aria-label="Derse göre filtrele"
+              aria-label={isEn ? 'Filter by subject' : 'Derse göre filtrele'}
               className="rounded-xl border px-3 py-2 text-xs focus:outline-none"
               style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
             >
-              <option value="all" style={{ backgroundColor: '#18181b' }}>Tüm dersler</option>
+              <option value="all" style={{ backgroundColor: '#18181b' }}>{isEn ? 'All subjects' : 'Tüm dersler'}</option>
               {subjects.map((s) => (
-                <option key={s.id} value={s.id} style={{ backgroundColor: '#18181b' }}>{s.name}</option>
+                <option key={s.id} value={s.id} style={{ backgroundColor: '#18181b' }}>{getLocalizedSubjectName(s, lang)}</option>
               ))}
             </select>
           </div>
@@ -608,29 +684,30 @@ export function ProgressViews({
           <div className="rounded-2xl border backdrop-blur-md divide-y overflow-hidden" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
             {filteredSessions.length === 0 ? (
               <p className="p-10 text-center text-sm" style={{ color: 'var(--st-text-muted)' }}>
-                Filtreye uygun oturum bulunamadı.
+                {isEn ? 'No sessions match this filter.' : 'Filtreye uygun oturum bulunamadı.'}
               </p>
             ) : (
               filteredSessions.map((s) => {
                 const subj = subjects.find((x) => x.id === s.subjectId);
+                const sName = getLocalizedSubjectName(subj, lang);
                 return (
                   <div key={s.id} className="flex items-center justify-between gap-4 px-5 py-3.5 text-sm" style={{ borderColor: 'var(--st-border)' }}>
                     <div className="min-w-0">
-                      <p className="font-medium truncate">{s.taskTitle || subj?.name || 'Odak oturumu'}</p>
+                      <p className="font-medium truncate">{s.taskTitle || sName}</p>
                       <p className="text-xs mt-0.5 flex items-center gap-1.5" style={{ color: 'var(--st-text-muted)' }}>
-                        <span>{subj?.name ?? 'Genel'}</span>
+                        <span>{sName}</span>
                         <span>·</span>
-                        <span>{s.mode === 'pomodoro' ? 'Pomodoro' : s.mode === 'stopwatch' ? 'Kronometre' : 'Zamanlayıcı'}</span>
+                        <span>{modeText(s.mode)}</span>
                         <span>·</span>
-                        <span className="tabular-nums">{new Date(s.completedAt).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                        <span className="tabular-nums">{new Date(s.completedAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                       </p>
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
-                      <span className="font-mono text-xs tabular-nums font-medium">{formatDurationShort(s.durationSeconds)}</span>
+                      <span className="font-mono text-xs tabular-nums font-medium">{fmtDur(s.durationSeconds)}</span>
                       <button
                         type="button"
                         onClick={() => onDeleteSession(s.id)}
-                        aria-label="Oturumu sil"
+                        aria-label={isEn ? 'Delete session' : 'Oturumu sil'}
                         className="p-1.5 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
                         style={{ color: 'var(--st-text-muted)' }}
                       >
@@ -650,17 +727,21 @@ export function ProgressViews({
         <div className="st-fade-up space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">Görev Planlayıcı</h1>
+              <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
+                {isEn ? 'Task Planner' : 'Görev Planlayıcı'}
+              </h1>
               <p className="mt-1 text-sm" style={{ color: 'var(--st-text-secondary)' }}>
-                Her görevi tahmini Pomodoro sayısıyla planla ve doğrudan odak moduna geç.
+                {isEn
+                  ? 'Plan each task with estimated Pomodoros and jump straight into focus.'
+                  : 'Her görevi tahmini Pomodoro sayısıyla planla ve doğrudan odak moduna geç.'}
               </p>
             </div>
             <div className="flex items-center gap-1 rounded-full border p-1" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
               {(
                 [
-                  { id: 'all', label: 'Tümü' },
-                  { id: 'active', label: 'Aktif' },
-                  { id: 'done', label: 'Biten' },
+                  { id: 'all', label: isEn ? 'All' : 'Tümü' },
+                  { id: 'active', label: isEn ? 'Active' : 'Aktif' },
+                  { id: 'done', label: isEn ? 'Done' : 'Biten' },
                 ] as const
               ).map((f) => (
                 <button
@@ -684,32 +765,32 @@ export function ProgressViews({
               type="text"
               value={newTaskTitle}
               onChange={(e) => setNewTaskTitle(e.target.value)}
-              placeholder="Örn: Türev testinden 20 soru çöz"
-              aria-label="Planlayıcı görev başlığı"
+              placeholder={isEn ? 'e.g. Solve 20 calculus questions' : 'Örn: Türev testinden 20 soru çöz'}
+              aria-label={isEn ? 'Task title' : 'Planlayıcı görev başlığı'}
               className="sm:col-span-4 rounded-xl border px-3 py-2 text-xs focus:outline-none"
               style={{ backgroundColor: 'var(--st-bg)', borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
             />
             <select
               value={newTaskSubject}
               onChange={(e) => setNewTaskSubject(e.target.value)}
-              aria-label="Görev dersi"
+              aria-label={isEn ? 'Task subject' : 'Görev dersi'}
               className="sm:col-span-2 rounded-xl border px-2.5 py-2 text-xs focus:outline-none"
               style={{ backgroundColor: 'var(--st-bg)', borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
             >
               {subjects.map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
+                <option key={s.id} value={s.id}>{getLocalizedSubjectName(s, lang)}</option>
               ))}
             </select>
             <select
               value={newTaskPriority}
               onChange={(e) => setNewTaskPriority(e.target.value as TaskPriority)}
-              aria-label="Öncelik"
+              aria-label={isEn ? 'Priority' : 'Öncelik'}
               className="sm:col-span-2 rounded-xl border px-2.5 py-2 text-xs focus:outline-none"
               style={{ backgroundColor: 'var(--st-bg)', borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
             >
-              <option value="high">Yüksek öncelik</option>
-              <option value="medium">Orta öncelik</option>
-              <option value="low">Düşük öncelik</option>
+              <option value="high">{isEn ? 'High priority' : 'Yüksek öncelik'}</option>
+              <option value="medium">{isEn ? 'Medium priority' : 'Orta öncelik'}</option>
+              <option value="low">{isEn ? 'Low priority' : 'Düşük öncelik'}</option>
             </select>
             <input
               type="number"
@@ -717,8 +798,8 @@ export function ProgressViews({
               max={12}
               value={newTaskEst}
               onChange={(e) => setNewTaskEst(e.target.value)}
-              aria-label="Tahmini Pomodoro"
-              title="Tahmini Pomodoro"
+              aria-label={isEn ? 'Estimated Pomodoros' : 'Tahmini Pomodoro'}
+              title={isEn ? 'Estimated Pomodoros' : 'Tahmini Pomodoro'}
               className="sm:col-span-1 rounded-xl border px-2.5 py-2 text-xs tabular-nums text-center focus:outline-none"
               style={{ backgroundColor: 'var(--st-bg)', borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
             />
@@ -726,7 +807,7 @@ export function ProgressViews({
               type="date"
               value={newTaskDue}
               onChange={(e) => setNewTaskDue(e.target.value)}
-              aria-label="Bitiş tarihi"
+              aria-label={isEn ? 'Due date' : 'Bitiş tarihi'}
               className="sm:col-span-2 rounded-xl border px-2.5 py-2 text-xs focus:outline-none"
               style={{ backgroundColor: 'var(--st-bg)', borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
             />
@@ -734,7 +815,7 @@ export function ProgressViews({
               type="submit"
               className="sm:col-span-1 flex items-center justify-center rounded-xl py-2 text-xs font-semibold cursor-pointer"
               style={{ backgroundColor: 'var(--st-btn-bg)', color: 'var(--st-btn-text)' }}
-              aria-label="Planlayıcıya ekle"
+              aria-label={isEn ? 'Add task' : 'Planlayıcıya ekle'}
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -743,18 +824,20 @@ export function ProgressViews({
           <div className="rounded-2xl border backdrop-blur-md divide-y overflow-hidden" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
             {filteredTasks.length === 0 ? (
               <p className="p-10 text-center text-sm" style={{ color: 'var(--st-text-muted)' }}>
-                Bu görünümde görev bulunmuyor.
+                {isEn ? 'No tasks in this view.' : 'Bu görünümde görev bulunmuyor.'}
               </p>
             ) : (
               filteredTasks.map((task) => {
                 const subj = subjects.find((s) => s.id === task.subjectId);
-                const priorityText = task.priority === 'high' ? 'Yüksek' : task.priority === 'medium' ? 'Orta' : 'Düşük';
+                const priorityText = isEn
+                  ? task.priority === 'high' ? 'High' : task.priority === 'medium' ? 'Medium' : 'Low'
+                  : task.priority === 'high' ? 'Yüksek' : task.priority === 'medium' ? 'Orta' : 'Düşük';
                 return (
                   <div key={task.id} className="flex items-center gap-3.5 px-5 py-3.5" style={{ borderColor: 'var(--st-border)' }}>
                     <button
                       type="button"
                       onClick={() => onToggleTask(task.id)}
-                      aria-label={`"${task.title}" durumunu değiştir`}
+                      aria-label={isEn ? `Toggle "${task.title}"` : `"${task.title}" durumunu değiştir`}
                       className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border cursor-pointer"
                       style={{
                         borderColor: task.completed ? 'var(--st-accent)' : 'var(--st-border)',
@@ -769,7 +852,7 @@ export function ProgressViews({
                         {task.title}
                       </p>
                       <p className="text-xs mt-0.5 flex flex-wrap items-center gap-1.5 tabular-nums" style={{ color: 'var(--st-text-muted)' }}>
-                        <span>{subj?.name ?? 'Genel'}</span>
+                        <span>{getLocalizedSubjectName(subj, lang)}</span>
                         <span>·</span>
                         <span>{priorityText}</span>
                         <span>·</span>
@@ -791,13 +874,13 @@ export function ProgressViews({
                           style={{ borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
                         >
                           <Play className="h-3 w-3 fill-current" />
-                          <span>Odaklan</span>
+                          <span>{isEn ? 'Focus' : 'Odaklan'}</span>
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={() => onDeleteTask(task.id)}
-                        aria-label={`"${task.title}" sil`}
+                        aria-label={isEn ? `Delete "${task.title}"` : `"${task.title}" sil`}
                         className="p-1.5 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
                         style={{ color: 'var(--st-text-muted)' }}
                       >
@@ -816,24 +899,32 @@ export function ProgressViews({
       {view === 'habits' && (
         <div className="st-fade-up space-y-6">
           <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">Alışkanlıklar & Hedefler</h1>
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
+              {isEn ? 'Habits & Goals' : 'Alışkanlıklar & Hedefler'}
+            </h1>
             <p className="mt-1 text-sm" style={{ color: 'var(--st-text-secondary)' }}>
-              Bu hafta tamamladığın günleri işaretle ve serini canlı tut.
+              {isEn
+                ? 'Check off your completed days this week and keep your streak alive.'
+                : 'Bu hafta tamamladığın günleri işaretle ve serini canlı tut.'}
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="rounded-2xl border backdrop-blur-md p-5 flex items-center justify-between gap-4" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
               <div>
-                <p className="text-xs font-medium" style={{ color: 'var(--st-text-muted)' }}>Günlük Odak Hedefi (dk)</p>
-                <p className="mt-1 text-sm font-medium tabular-nums">Bugün: {formatDurationShort(todaySeconds)} (%{dailyPct})</p>
+                <p className="text-xs font-medium" style={{ color: 'var(--st-text-muted)' }}>
+                  {isEn ? 'Daily Focus Goal (min)' : 'Günlük Odak Hedefi (dk)'}
+                </p>
+                <p className="mt-1 text-sm font-medium tabular-nums">
+                  {isEn ? `Today: ${fmtDur(todaySeconds)} (${dailyPct}%)` : `Bugün: ${fmtDur(todaySeconds)} (%${dailyPct})`}
+                </p>
               </div>
               <input
                 type="number"
                 min={15}
                 max={720}
                 value={settings.dailyGoalMinutes}
-                aria-label="Günlük hedef dakika"
+                aria-label={isEn ? 'Daily goal minutes' : 'Günlük hedef dakika'}
                 onChange={(e) => onUpdateSettings({ dailyGoalMinutes: Math.max(15, Number(e.target.value) || 120) })}
                 className="w-20 rounded-xl border px-3 py-2 text-sm tabular-nums text-center focus:outline-none"
                 style={{ backgroundColor: 'var(--st-bg)', borderColor: 'var(--st-border)' }}
@@ -841,15 +932,19 @@ export function ProgressViews({
             </div>
             <div className="rounded-2xl border backdrop-blur-md p-5 flex items-center justify-between gap-4" style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}>
               <div>
-                <p className="text-xs font-medium" style={{ color: 'var(--st-text-muted)' }}>Haftalık Odak Hedefi (saat)</p>
-                <p className="mt-1 text-sm font-medium tabular-nums">Bu hafta: {formatDurationShort(weekSeconds)} (%{weeklyPct})</p>
+                <p className="text-xs font-medium" style={{ color: 'var(--st-text-muted)' }}>
+                  {isEn ? 'Weekly Focus Goal (hours)' : 'Haftalık Odak Hedefi (saat)'}
+                </p>
+                <p className="mt-1 text-sm font-medium tabular-nums">
+                  {isEn ? `This week: ${fmtDur(weekSeconds)} (${weeklyPct}%)` : `Bu hafta: ${fmtDur(weekSeconds)} (%${weeklyPct})`}
+                </p>
               </div>
               <input
                 type="number"
                 min={1}
                 max={100}
                 value={settings.weeklyGoalHours}
-                aria-label="Haftalık hedef saat"
+                aria-label={isEn ? 'Weekly goal hours' : 'Haftalık hedef saat'}
                 onChange={(e) => onUpdateSettings({ weeklyGoalHours: Math.max(1, Number(e.target.value) || 20) })}
                 className="w-20 rounded-xl border px-3 py-2 text-sm tabular-nums text-center focus:outline-none"
                 style={{ backgroundColor: 'var(--st-bg)', borderColor: 'var(--st-border)' }}
@@ -862,20 +957,20 @@ export function ProgressViews({
               type="text"
               value={newHabitName}
               onChange={(e) => setNewHabitName(e.target.value)}
-              placeholder="Yeni çalışma alışkanlığı..."
-              aria-label="Yeni alışkanlık adı"
+              placeholder={isEn ? 'New study habit...' : 'Yeni çalışma alışkanlığı...'}
+              aria-label={isEn ? 'New habit name' : 'Yeni alışkanlık adı'}
               className="flex-1 min-w-[200px] rounded-xl border px-3.5 py-2 text-xs focus:outline-none"
               style={{ backgroundColor: 'var(--st-bg)', borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
             />
             <select
               value={newHabitTarget}
               onChange={(e) => setNewHabitTarget(e.target.value)}
-              aria-label="Haftalık hedef gün"
+              aria-label={isEn ? 'Target days per week' : 'Haftalık hedef gün'}
               className="rounded-xl border px-3 py-2 text-xs focus:outline-none"
               style={{ backgroundColor: 'var(--st-bg)', borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
             >
               {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                <option key={n} value={n}>{n} gün/hafta</option>
+                <option key={n} value={n}>{isEn ? `${n} days/wk` : `${n} gün/hafta`}</option>
               ))}
             </select>
             <div className="flex items-center gap-1.5 px-1">
@@ -883,7 +978,7 @@ export function ProgressViews({
                 <button
                   key={c}
                   type="button"
-                  aria-label={`Renk ${c}`}
+                  aria-label={`${isEn ? 'Color' : 'Renk'} ${c}`}
                   onClick={() => setNewHabitColor(c)}
                   className="h-5 w-5 rounded-full cursor-pointer transition-transform"
                   style={{
@@ -901,7 +996,7 @@ export function ProgressViews({
               style={{ backgroundColor: 'var(--st-btn-bg)', color: 'var(--st-btn-text)' }}
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Ekle</span>
+              <span>{isEn ? 'Add' : 'Ekle'}</span>
             </button>
           </form>
 
@@ -909,14 +1004,19 @@ export function ProgressViews({
             <table className="w-full min-w-[640px] text-left border-collapse">
               <thead>
                 <tr className="border-b text-xs" style={{ borderColor: 'var(--st-border)', color: 'var(--st-text-muted)' }}>
-                  <th className="py-3.5 px-5 font-medium">Alışkanlık</th>
-                  {weekDays.map((d) => (
-                    <th key={d.dateKey} className="py-3.5 px-2 text-center font-medium">
-                      <div style={{ color: d.isToday ? 'var(--st-text-primary)' : undefined }}>{d.label}</div>
-                      <div className="font-mono text-[10px] tabular-nums">{d.dayNumber}</div>
-                    </th>
-                  ))}
-                  <th className="py-3.5 px-4 text-right font-medium">Seri</th>
+                  <th className="py-3.5 px-5 font-medium">{isEn ? 'Habit' : 'Alışkanlık'}</th>
+                  {weekDays.map((d) => {
+                    const dayLbl = isEn
+                      ? new Date(`${d.dateKey}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short' })
+                      : d.label;
+                    return (
+                      <th key={d.dateKey} className="py-3.5 px-2 text-center font-medium">
+                        <div style={{ color: d.isToday ? 'var(--st-text-primary)' : undefined }}>{dayLbl}</div>
+                        <div className="font-mono text-[10px] tabular-nums">{d.dayNumber}</div>
+                      </th>
+                    );
+                  })}
+                  <th className="py-3.5 px-4 text-right font-medium">{isEn ? 'Streak' : 'Seri'}</th>
                   <th className="py-3.5 px-3" />
                 </tr>
               </thead>
@@ -924,7 +1024,7 @@ export function ProgressViews({
                 {habits.length === 0 ? (
                   <tr>
                     <td colSpan={weekDays.length + 3} className="py-10 text-center text-sm" style={{ color: 'var(--st-text-muted)' }}>
-                      Henüz alışkanlık eklenmedi. Yukarıdan kendi alışkanlığını ekleyebilirsin.
+                      {isEn ? 'No habits yet. Add your first habit above.' : 'Henüz alışkanlık eklenmedi. Yukarıdan kendi alışkanlığını ekleyebilirsin.'}
                     </td>
                   </tr>
                 ) : (
@@ -935,7 +1035,7 @@ export function ProgressViews({
                       <td className="py-3.5 px-5 text-sm font-medium">
                         <div>{habit.name}</div>
                         <div className="text-xs font-normal mt-0.5 tabular-nums" style={{ color: 'var(--st-text-muted)' }}>
-                          Haftada {habit.targetDaysPerWeek} gün hedef
+                          {isEn ? `Goal: ${habit.targetDaysPerWeek} days/week` : `Haftada ${habit.targetDaysPerWeek} gün hedef`}
                         </div>
                       </td>
                       {weekDays.map((d) => {
@@ -944,7 +1044,7 @@ export function ProgressViews({
                           <td key={d.dateKey} className="py-3.5 px-2 text-center">
                             <button
                               type="button"
-                              aria-label={`${habit.name} - ${d.label} ${done ? 'tamamlandı' : 'tamamlanmadı'}`}
+                              aria-label={`${habit.name} - ${d.dateKey} ${done ? (isEn ? 'done' : 'tamamlandı') : (isEn ? 'not done' : 'tamamlanmadı')}`}
                               onClick={() => onToggleHabitDate(habit.id, d.dateKey)}
                               className="mx-auto flex h-7 w-7 items-center justify-center rounded-lg border transition-all cursor-pointer"
                               style={{
@@ -959,13 +1059,13 @@ export function ProgressViews({
                         );
                       })}
                       <td className="py-3.5 px-4 text-right text-xs font-mono tabular-nums" style={{ color: 'var(--st-text-secondary)' }}>
-                        {hStreak} gün
+                        {isEn ? `${hStreak} d` : `${hStreak} gün`}
                       </td>
                       <td className="py-3.5 px-3 text-right">
                         <button
                           type="button"
                           onClick={() => onDeleteHabit(habit.id)}
-                          aria-label={`"${habit.name}" sil`}
+                          aria-label={isEn ? `Delete "${habit.name}"` : `"${habit.name}" sil`}
                           className="p-1.5 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
                           style={{ color: 'var(--st-text-muted)' }}
                         >
@@ -986,9 +1086,13 @@ export function ProgressViews({
       {view === 'labels' && (
         <div className="st-fade-up space-y-6">
           <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">Ders Etiketleri</h1>
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
+              {isEn ? 'Subjects' : 'Ders Etiketleri'}
+            </h1>
             <p className="mt-1 text-sm" style={{ color: 'var(--st-text-secondary)' }}>
-              Çalışma oturumlarını derslere göre renklendirip haftalık hedef saatleri belirle.
+              {isEn
+                ? 'Color-code study sessions by subject and set weekly hour goals.'
+                : 'Çalışma oturumlarını derslere göre renklendirip haftalık hedef saatleri belirle.'}
             </p>
           </div>
 
@@ -997,8 +1101,8 @@ export function ProgressViews({
               type="text"
               value={newSubjectName}
               onChange={(e) => setNewSubjectName(e.target.value)}
-              placeholder="Yeni ders adı..."
-              aria-label="Yeni ders adı"
+              placeholder={isEn ? 'New subject name...' : 'Yeni ders adı...'}
+              aria-label={isEn ? 'New subject name' : 'Yeni ders adı'}
               className="flex-1 min-w-[180px] rounded-xl border px-3.5 py-2 text-xs focus:outline-none"
               style={{ backgroundColor: 'var(--st-bg)', borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
             />
@@ -1008,7 +1112,7 @@ export function ProgressViews({
               max={60}
               value={newSubjectGoal}
               onChange={(e) => setNewSubjectGoal(e.target.value)}
-              aria-label="Haftalık hedef saat"
+              aria-label={isEn ? 'Weekly goal hours' : 'Haftalık hedef saat'}
               className="w-24 rounded-xl border px-3 py-2 text-xs tabular-nums focus:outline-none"
               style={{ backgroundColor: 'var(--st-bg)', borderColor: 'var(--st-border)', color: 'var(--st-text-primary)' }}
             />
@@ -1017,7 +1121,7 @@ export function ProgressViews({
                 <button
                   key={c}
                   type="button"
-                  aria-label={`Ders rengi ${c}`}
+                  aria-label={`${isEn ? 'Subject color' : 'Ders rengi'} ${c}`}
                   onClick={() => setNewSubjectColor(c)}
                   className="h-5 w-5 rounded-full cursor-pointer"
                   style={{
@@ -1034,12 +1138,14 @@ export function ProgressViews({
               style={{ backgroundColor: 'var(--st-btn-bg)', color: 'var(--st-btn-text)' }}
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Ekle</span>
+              <span>{isEn ? 'Add' : 'Ekle'}</span>
             </button>
           </form>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {breakdown.map(({ subject, totalSeconds, sessionCount }) => (
+            {breakdown.map(({ subject, totalSeconds, sessionCount }) => {
+              const sName = getLocalizedSubjectName(subject, lang);
+              return (
               <div
                 key={subject.id}
                 className="flex items-center justify-between gap-4 rounded-2xl border backdrop-blur-md p-5"
@@ -1048,9 +1154,9 @@ export function ProgressViews({
                 <div className="flex items-center gap-3 min-w-0">
                   <span className="h-3.5 w-3.5 rounded-full shrink-0" style={{ backgroundColor: subject.color }} />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold truncate">{subject.name}</p>
+                    <p className="text-sm font-semibold truncate">{sName}</p>
                     <p className="text-xs mt-0.5 tabular-nums" style={{ color: 'var(--st-text-muted)' }}>
-                      {formatDurationShort(totalSeconds)} · {sessionCount} oturum
+                      {fmtDur(totalSeconds)} · {sessionCount} {isEn ? 'sessions' : 'oturum'}
                     </p>
                   </div>
                 </div>
@@ -1061,18 +1167,18 @@ export function ProgressViews({
                       min={1}
                       max={60}
                       value={subject.goalHoursPerWeek}
-                      aria-label={`${subject.name} haftalık hedef saat`}
+                      aria-label={isEn ? `${sName} weekly goal hours` : `${sName} haftalık hedef saat`}
                       onChange={(e) => onUpdateSubjectGoal(subject.id, Math.max(1, Number(e.target.value) || 1))}
                       className="w-14 rounded-lg border px-2 py-1 text-center text-xs tabular-nums focus:outline-none"
                       style={{ backgroundColor: 'var(--st-bg)', borderColor: 'var(--st-border)' }}
                     />
-                    <span>sa/hf</span>
+                    <span>{isEn ? 'h/wk' : 'sa/hf'}</span>
                   </label>
                   {subjects.length > 1 && (
                     <button
                       type="button"
                       onClick={() => onDeleteSubject(subject.id)}
-                      aria-label={`"${subject.name}" dersini sil`}
+                      aria-label={isEn ? `Delete "${sName}"` : `"${sName}" dersini sil`}
                       className="p-1.5 rounded-lg opacity-60 hover:opacity-100 cursor-pointer"
                       style={{ color: 'var(--st-text-muted)' }}
                     >
@@ -1081,7 +1187,8 @@ export function ProgressViews({
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -1098,10 +1205,11 @@ export function ProgressViews({
           streak={streak}
           topSubjectName={
             breakdown.length > 0 && breakdown[0].totalSeconds > 0
-              ? breakdown[0].subject.name
+              ? getLocalizedSubjectName(breakdown[0].subject, lang)
               : undefined
           }
           stage={plantStage}
+          language={lang}
         />
       )}
     </main>

@@ -6,6 +6,10 @@ export type DigitSize = 'small' | 'medium' | 'large';
 
 export type AmbientEffect = 'none' | 'snow' | 'fireflies' | 'rain-glass';
 
+export type AppLanguage = 'tr' | 'en';
+
+export type BackgroundId = 'snow' | 'forest' | 'aurora' | 'rainy-window' | 'minimal';
+
 export type PomodoroPhase = 'focus' | 'shortBreak' | 'longBreak';
 
 export type AlarmSoundId = 'chime' | 'bell' | 'soft-pulse' | 'marimba' | 'none';
@@ -32,7 +36,8 @@ export type AppView =
   | 'planner'
   | 'habits'
   | 'labels'
-  | 'plant';
+  | 'plant'
+  | 'settings';
 
 export interface ThemeDefinition {
   id: string;
@@ -107,6 +112,8 @@ export interface PomodoroSettings {
 }
 
 export interface AppSettings {
+  language: AppLanguage;
+  backgroundId: BackgroundId;
   themeId: string;
   timerStyle: TimerStyleVariant;
   digitSize: DigitSize;
@@ -134,11 +141,27 @@ export interface PersistedState {
   settings: AppSettings;
 }
 
+export interface MiniTimerStatusPayload {
+  formatted: string;
+  isRunning: boolean;
+  modeLabel: string;
+  subjectName: string;
+  subjectColor: string;
+  isClock: boolean;
+  language?: AppLanguage;
+}
+
 export interface DesktopBridge {
   isNativeMac: boolean;
-  updateStatus: (payload: { formatted: string; isRunning: boolean; modeLabel: string }) => void;
+  isElectron?: boolean;
+  updateStatus: (payload: MiniTimerStatusPayload) => void;
   setKeepAwake: (enabled: boolean) => void;
-  onCommand: (handler: (command: 'toggle-run' | 'reset') => void) => () => void;
+  toggleMini?: () => void;
+  setMiniOpen?: (open: boolean) => void;
+  sendCommand?: (command: 'toggle-run' | 'reset' | 'toggle-mini') => void;
+  onCommand: (handler: (command: 'toggle-run' | 'reset' | 'toggle-mini') => void) => () => void;
+  onMiniState?: (handler: (payload: MiniTimerStatusPayload) => void) => () => void;
+  onMiniOpenChanged?: (handler: (isOpen: boolean) => void) => () => void;
 }
 
 declare global {

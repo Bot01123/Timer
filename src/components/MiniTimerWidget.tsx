@@ -1,6 +1,7 @@
 import { Pause, Play, RotateCcw, X } from 'lucide-react';
 import { useRef, useState } from 'react';
-import type { TimerMode } from '../types/study';
+import type { AppLanguage, TimerMode } from '../types/study';
+import { UI_TEXT } from '../utils/i18n';
 import { formatTimerDisplay } from '../utils/timerLogic';
 
 interface MiniTimerWidgetProps {
@@ -10,6 +11,7 @@ interface MiniTimerWidgetProps {
   displaySeconds: number;
   subjectName: string;
   subjectColor: string;
+  language: AppLanguage;
   onToggleRun: () => void;
   onReset: () => void;
   onClose: () => void;
@@ -22,12 +24,14 @@ export function MiniTimerWidget({
   displaySeconds,
   subjectName,
   subjectColor,
+  language,
   onToggleRun,
   onReset,
   onClose,
 }: MiniTimerWidgetProps) {
   const [pos, setPos] = useState({ x: 24, y: 84 });
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
+  const t = UI_TEXT[language].mini;
 
   if (!isOpen) return null;
 
@@ -54,18 +58,19 @@ export function MiniTimerWidget({
   return (
     <div
       role="region"
-      aria-label="Mini zamanlayıcı"
+      aria-label={t.label}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       style={{
         left: pos.x,
         top: pos.y,
-        backgroundColor: 'var(--st-bg)',
+        backgroundColor: 'var(--st-nav-bg)',
         borderColor: 'var(--st-border)',
         color: 'var(--st-text-primary)',
+        backdropFilter: 'blur(20px)',
       }}
-      className="fixed z-40 w-[220px] rounded-2xl border p-4 shadow-2xl cursor-grab active:cursor-grabbing select-none"
+      className="fixed z-40 w-[230px] rounded-2xl border p-4 shadow-2xl cursor-grab active:cursor-grabbing select-none"
     >
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-1.5 text-xs truncate" style={{ color: 'var(--st-text-secondary)' }}>
@@ -75,7 +80,7 @@ export function MiniTimerWidget({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Mini zamanlayıcıyı kapat"
+          aria-label={t.close}
           className="p-1 rounded-full cursor-pointer opacity-70 hover:opacity-100"
         >
           <X className="h-3.5 w-3.5" />
@@ -93,12 +98,12 @@ export function MiniTimerWidget({
             style={{ backgroundColor: 'var(--st-btn-bg)', color: 'var(--st-btn-text)' }}
           >
             {isRunning ? <Pause className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5 fill-current" />}
-            <span>{isRunning ? 'Duraklat' : 'Başlat'}</span>
+            <span>{isRunning ? t.pause : t.start}</span>
           </button>
           <button
             type="button"
             onClick={onReset}
-            aria-label="Mini sıfırla"
+            aria-label={t.reset}
             className="flex h-7 w-7 items-center justify-center rounded-full border cursor-pointer"
             style={{ borderColor: 'var(--st-border)', color: 'var(--st-text-secondary)' }}
           >

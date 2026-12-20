@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WifiOff } from 'lucide-react';
-import snowyWinterBg from './assets/images/snowy_winter_bg_1797759048254.jpg';
 import { AmbientCanvas } from './components/AmbientCanvas';
 import { ShortcutsModal } from './components/MacOSModals';
 import { MiniTimerWidget } from './components/MiniTimerWidget';
+import { NativeMiniWindow } from './components/NativeMiniWindow';
 import { ProgressViews } from './components/ProgressViews';
+import { SettingsView } from './components/SettingsView';
 import { TimerStage, type ActiveToolPanel } from './components/TimerStage';
 import { ToolDrawers } from './components/ToolDrawers';
 import type {
@@ -19,13 +20,16 @@ import type {
   TimerMode,
 } from './types/study';
 import { audioEngine } from './utils/audioEngine';
-import { loadPersistedState, savePersistedState } from './utils/storage';
+import { getBackgroundById } from './utils/backgrounds';
+import { getLocalizedSubjectName, UI_TEXT } from './utils/i18n';
+import { createEmptyState, loadPersistedState, savePersistedState } from './utils/storage';
 import { getThemeById, pickNextLaunchQuoteIndex, STUDY_QUOTES, SUBJECT_COLORS } from './utils/themes';
 import {
   clampDurationInput,
   formatTimerDisplay,
   getNextPomodoroTransition,
   getPomodoroDurationSeconds,
+  toLocalDateKey,
 } from './utils/timerLogic';
 
 // Select one fresh quote per app launch (guaranteed different from the previous launch)
@@ -37,7 +41,26 @@ function getLaunchQuoteIndex(): number {
   return cachedLaunchQuoteIndex;
 }
 
+function getInitialNotificationPermission(): NotificationPermission | 'unsupported' {
+  if (typeof window === 'undefined' || typeof Notification === 'undefined') {
+    return 'unsupported';
+  }
+  return Notification.permission;
+}
+
 export default function App() {
+  const isMiniMode =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('mini') === '1';
+
+  if (isMiniMode) {
+    return <NativeMiniWindow />;
+  }
+
+  return <MainApp />;
+}
+
+function MainApp() {
   const [store, setStore] = useState<PersistedState>(() => loadPersistedState());
   const [launchQuoteIndex] = useState<number>(() => getLaunchQuoteIndex());
   const [view, setView] = useState<AppView>('timer');
@@ -47,7 +70,9 @@ export default function App() {
   const [timerInitialSec, setTimerInitialSec] = useState(25 * 60);
   const [timerRemainingSec, setTimerRemainingSec] = useState(25 * 60);
   const [pomodoroPhase, setPomodoroPhase] = useState<PomodoroPhase>('focus');
-  const [pomoRemainingSec, setPomoRemainingSec] = useState(() => store.settings.pomodoro.focusMinutes * 60);
+  const [pomoRemainingSec, setPomoRemainingSec] = useState(
+    () => store.settings.pomodoro.focusMinutes * 60
+  );
   const [completedFocusCycles, setCompletedFocusCycles] = useState(0);
   const [stopwatchSec, setStopwatchSec] = useState(0);
   const [laps, setLaps] = useState<number[]>([]);
@@ -58,6 +83,7 @@ export default function App() {
   const stopwatchBaseMsRef = useRef<number>(0);
   const latestStoreRef = useRef<PersistedState>(store);
   latestStoreRef.current = store;
+  const didPromptNotifRef = useRef(false);
 
   // UI overlays & desktop ergonomics
   const [activeToolPanel, setActiveToolPanel] = useState<ActiveToolPanel>(null);
@@ -65,10 +91,25 @@ export default function App() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [notificationPermission, setNotificationPermission] = useState<
+    NotificationPermission | 'unsupported'
+  >(() => getInitialNotificationPermission());
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
 
+  const lang = store.settings.language;
+  const t = UI_TEXT[lang];
   const theme = useMemo(() => getThemeById(store.settings.themeId), [store.settings.themeId]);
+  const activeBg = useMemo(
+    () => getBackgroundById(store.settings.backgroundId),
+    [store.settings.backgroundId]
+  );
+  const isNativeMini =
+    typeof window !== 'undefined' && Boolean(window.studiesTimerDesktop?.toggleMini);
+  const isNativeMac =
+    typeof window !== 'undefined' && Boolean(window.studiesTimerDesktop?.isNativeMac);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -76,9 +117,51 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = window.setTimeout(() => setToast(null), 3200);
-    return () => window.clearTimeout(t);
+    const timeout = window.setTimeout(() => setToast(null), 3200);
+    return () => window.clearTimeout(timeout);
   }, [toast]);
+
+  // Keep <html lang> in sync with user language selection
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  // Auto-request notification permission immediately on app launch (once per load)
+  useEffect(() => {
+    if (didPromptNotifRef.current) return;
+    didPromptNotifRef.current = true;
+    if (typeof window === 'undefined' || typeof Notification === 'undefined') {
+      setNotificationPermission('unsupported');
+      return;
+    }
+    const current = Notification.permission;
+    setNotificationPermission(current);
+    if (current === 'granted') {
+      setStore((prev) =>
+        prev.settings.enableNotifications
+          ? prev
+          : { ...prev, settings: { ...prev.settings, enableNotifications: true } }
+      );
+      return;
+    }
+    if (current === 'default') {
+      try {
+        Promise.resolve(Notification.requestPermission())
+          .then((perm) => {
+            setNotificationPermission(perm);
+            setStore((prev) => ({
+              ...prev,
+              settings: { ...prev.settings, enableNotifications: perm === 'granted' },
+            }));
+          })
+          .catch(() => {
+            // Silently ignore browsers that require a user gesture
+          });
+      } catch {
+        // Silently ignore environments where requestPermission throws
+      }
+    }
+  }, []);
 
   // Persist to localStorage whenever store updates and flush on hide/unload
   useEffect(() => {
@@ -184,8 +267,13 @@ export default function App() {
     [store.subjects, store.settings.activeSubjectId]
   );
 
+  const activeSubjectLabel = useMemo(
+    () => getLocalizedSubjectName(activeSubject, lang),
+    [activeSubject, lang]
+  );
+
   const activeTask = useMemo(
-    () => store.tasks.find((t) => t.id === store.settings.activeTaskId && !t.completed),
+    () => store.tasks.find((tItem) => tItem.id === store.settings.activeTaskId && !tItem.completed),
     [store.tasks, store.settings.activeTaskId]
   );
 
@@ -198,7 +286,11 @@ export default function App() {
     (title: string, body: string) => {
       if (!store.settings.enableNotifications) return;
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        new Notification(title, { body, icon: '/pwa-192x192.png' });
+        try {
+          new Notification(title, { body, icon: '/pwa-192x192.png' });
+        } catch {
+          // Ignore notification errors in restricted contexts
+        }
       }
     },
     [store.settings.enableNotifications]
@@ -219,10 +311,10 @@ export default function App() {
       setStore((prev) => {
         const nextTasks =
           sessionMode === 'pomodoro' && prev.settings.activeTaskId
-            ? prev.tasks.map((t) =>
-                t.id === prev.settings.activeTaskId
-                  ? { ...t, completedPomodoros: t.completedPomodoros + 1 }
-                  : t
+            ? prev.tasks.map((taskItem) =>
+                taskItem.id === prev.settings.activeTaskId
+                  ? { ...taskItem, completedPomodoros: taskItem.completedPomodoros + 1 }
+                  : taskItem
               )
             : prev.tasks;
         return {
@@ -237,14 +329,15 @@ export default function App() {
 
   const handlePhaseCompleted = useCallback(() => {
     audioEngine.playAlarm(store.settings.alarmSound, store.settings.alarmVolume);
+    const toasts = UI_TEXT[lang].toasts;
 
     if (mode === 'timer') {
       recordSession(timerInitialSec, 'timer');
       setIsRunning(false);
       targetEndMsRef.current = null;
       setTimerRemainingSec(timerInitialSec);
-      showToast('Zamanlayıcı tamamlandı ve oturum kaydedildi.');
-      sendDesktopNotification('Timer', 'Çalışma süren tamamlandı!');
+      showToast(toasts.timerDone);
+      sendDesktopNotification('Timer', toasts.timerDone);
       return;
     }
 
@@ -276,14 +369,15 @@ export default function App() {
 
       const label =
         next.nextPhase === 'focus'
-          ? 'Odak zamanı başladı!'
+          ? toasts.focusStarted
           : next.nextPhase === 'longBreak'
-            ? 'Uzun mola zamanı!'
-            : 'Kısa mola zamanı!';
+            ? toasts.longBreakStarted
+            : toasts.shortBreakStarted;
       showToast(label);
       sendDesktopNotification('Timer — Pomodoro', label);
     }
   }, [
+    lang,
     mode,
     timerInitialSec,
     pomodoroPhase,
@@ -332,19 +426,23 @@ export default function App() {
         ? getPomodoroDurationSeconds(pomodoroPhase, store.settings.pomodoro)
         : 0;
 
-  // Live tab title on macOS browser / Dock + Native Menu Bar Tray bridge
+  // Live tab title on macOS browser / Dock + Native Menu Bar Tray & All-Spaces Mini Window bridge
   useEffect(() => {
     const formatted = formatTimerDisplay(currentDisplaySeconds, currentDisplaySeconds >= 3600);
     const tag =
       mode === 'pomodoro'
         ? pomodoroPhase === 'focus'
-          ? 'Odak'
-          : 'Mola'
+          ? t.phases.focus
+          : lang === 'en'
+            ? 'Break'
+            : 'Mola'
         : mode === 'stopwatch'
-          ? 'Kronometre'
+          ? t.modes.stopwatch
           : mode === 'clock'
-            ? 'Saat'
-            : 'Çalışma';
+            ? t.modes.clock
+            : lang === 'en'
+              ? 'Study'
+              : 'Çalışma';
 
     if (isRunning && mode !== 'clock') {
       document.title = `${formatted} — ${tag} | Timer`;
@@ -356,8 +454,24 @@ export default function App() {
       formatted: mode === 'clock' ? '' : formatted,
       isRunning: isRunning && mode !== 'clock',
       modeLabel: tag,
+      subjectName: activeSubjectLabel,
+      subjectColor: activeSubject?.color ?? theme.accent,
+      isClock: mode === 'clock',
+      language: lang,
     });
-  }, [isRunning, mode, currentDisplaySeconds, pomodoroPhase]);
+  }, [
+    isRunning,
+    mode,
+    currentDisplaySeconds,
+    pomodoroPhase,
+    activeSubjectLabel,
+    activeSubject?.color,
+    theme.accent,
+    lang,
+    t.phases.focus,
+    t.modes.stopwatch,
+    t.modes.clock,
+  ]);
 
   useEffect(() => {
     window.studiesTimerDesktop?.setKeepAwake(
@@ -397,6 +511,15 @@ export default function App() {
     }
   }, [mode, timerInitialSec, pomodoroPhase, store.settings.pomodoro]);
 
+  const handleToggleMini = useCallback(() => {
+    const desktop = window.studiesTimerDesktop;
+    if (desktop?.toggleMini) {
+      desktop.toggleMini();
+    } else {
+      setIsMiniOpen((prev) => !prev);
+    }
+  }, []);
+
   const handleModeChange = useCallback(
     (nextMode: TimerMode) => {
       if (nextMode === mode) return;
@@ -432,7 +555,11 @@ export default function App() {
   const handleSkipPhase = useCallback(() => {
     setIsRunning(false);
     targetEndMsRef.current = null;
-    const next = getNextPomodoroTransition(pomodoroPhase, completedFocusCycles, store.settings.pomodoro);
+    const next = getNextPomodoroTransition(
+      pomodoroPhase,
+      completedFocusCycles,
+      store.settings.pomodoro
+    );
     setPomodoroPhase(next.nextPhase);
     setCompletedFocusCycles(next.nextCompletedCycles);
     setPomoRemainingSec(next.durationSeconds);
@@ -444,18 +571,18 @@ export default function App() {
       setIsRunning(false);
       setStopwatchSec(0);
       setLaps([]);
-      showToast('Kronometre oturumu kaydedildi.');
+      showToast(UI_TEXT[lang].toasts.stopwatchSaved);
     } else if (mode === 'timer') {
       const elapsed = timerInitialSec - timerRemainingSec;
       if (elapsed >= 10) {
         recordSession(elapsed, 'timer');
-        showToast('Çalışma süresi oturumlara kaydedildi.');
+        showToast(UI_TEXT[lang].toasts.sessionSaved);
       }
       setIsRunning(false);
       targetEndMsRef.current = null;
       setTimerRemainingSec(timerInitialSec);
     }
-  }, [mode, stopwatchSec, timerInitialSec, timerRemainingSec, recordSession, showToast]);
+  }, [lang, mode, stopwatchSec, timerInitialSec, timerRemainingSec, recordSession, showToast]);
 
   const handleToggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
@@ -500,7 +627,7 @@ export default function App() {
       } else if (e.key === 'f' || e.key === 'F') {
         handleToggleFullscreen();
       } else if (e.key === 'm' || e.key === 'M') {
-        setIsMiniOpen((prev) => !prev);
+        handleToggleMini();
       } else if (e.key === 's' || e.key === 'S') {
         handleToggleToolPanel('sound');
       } else if (e.key === 't' || e.key === 'T') {
@@ -523,17 +650,33 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [view, handleToggleRun, handleReset, handleToggleFullscreen, handleToggleToolPanel, handleModeChange]);
+  }, [
+    view,
+    handleToggleRun,
+    handleReset,
+    handleToggleFullscreen,
+    handleToggleMini,
+    handleToggleToolPanel,
+    handleModeChange,
+  ]);
 
-  // Listen for native macOS Menu Bar & global shortcut commands
+  // Listen for native macOS Menu Bar, mini window, & global shortcut commands
   useEffect(() => {
     const desktop = window.studiesTimerDesktop;
     if (!desktop) return;
-    return desktop.onCommand((command) => {
+    const unsubCmd = desktop.onCommand((command) => {
       if (command === 'toggle-run') handleToggleRun();
       if (command === 'reset') handleReset();
+      if (command === 'toggle-mini') handleToggleMini();
     });
-  }, [handleToggleRun, handleReset]);
+    const unsubMini = desktop.onMiniOpenChanged?.((open) => {
+      setIsMiniOpen(open);
+    });
+    return () => {
+      unsubCmd?.();
+      unsubMini?.();
+    };
+  }, [handleToggleRun, handleReset, handleToggleMini]);
 
   // Store mutation helpers
   const updateSettings = (patch: Partial<AppSettings>) => {
@@ -614,14 +757,16 @@ export default function App() {
   const toggleTask = (id: string) => {
     setStore((prev) => ({
       ...prev,
-      tasks: prev.tasks.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t)),
+      tasks: prev.tasks.map((taskItem) =>
+        taskItem.id === id ? { ...taskItem, completed: !taskItem.completed } : taskItem
+      ),
     }));
   };
 
   const deleteTask = (id: string) => {
     setStore((prev) => ({
       ...prev,
-      tasks: prev.tasks.filter((t) => t.id !== id),
+      tasks: prev.tasks.filter((taskItem) => taskItem.id !== id),
       settings: {
         ...prev.settings,
         activeTaskId: prev.settings.activeTaskId === id ? null : prev.settings.activeTaskId,
@@ -632,17 +777,69 @@ export default function App() {
   const handleFocusTask = (task: StudyTask) => {
     updateSettings({ activeSubjectId: task.subjectId, activeTaskId: task.id });
     setView('timer');
-    showToast(`Aktif odak: ${task.title}`);
+    showToast(`${UI_TEXT[lang].toasts.activeTaskPrefix} ${task.title}`);
   };
 
   const handleRequestNotifications = async () => {
     if (typeof Notification === 'undefined') {
-      showToast('Bu tarayıcı masaüstü bildirimlerini desteklemiyor.');
+      setNotificationPermission('unsupported');
+      showToast(UI_TEXT[lang].toasts.notifUnsupported);
       return;
     }
-    const perm = await Notification.requestPermission();
-    updateSettings({ enableNotifications: perm === 'granted' });
-    showToast(perm === 'granted' ? 'macOS bildirimleri aktif edildi.' : 'Bildirim izni verilmedi.');
+    try {
+      const perm = await Notification.requestPermission();
+      setNotificationPermission(perm);
+      updateSettings({ enableNotifications: perm === 'granted' });
+      showToast(
+        perm === 'granted' ? UI_TEXT[lang].toasts.notifEnabled : UI_TEXT[lang].toasts.notifDenied
+      );
+    } catch {
+      showToast(UI_TEXT[lang].toasts.notifDenied);
+    }
+  };
+
+  const handleTestNotification = () => {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
+      handleRequestNotifications();
+      return;
+    }
+    try {
+      new Notification(UI_TEXT[lang].toasts.notifTestTitle, {
+        body: UI_TEXT[lang].toasts.notifTestBody,
+        icon: '/pwa-192x192.png',
+      });
+    } catch {
+      showToast(UI_TEXT[lang].toasts.notifUnsupported);
+    }
+  };
+
+  const handleExportBackup = () => {
+    const json = JSON.stringify(store, null, 2);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `timer-backup-${toLocalDateKey(new Date())}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    showToast(UI_TEXT[lang].toasts.backupDownloaded);
+  };
+
+  const handleResetAllData = () => {
+    const fresh = createEmptyState();
+    fresh.settings.language = lang;
+    audioEngine.stopAll();
+    setIsRunning(false);
+    targetEndMsRef.current = null;
+    setTimerInitialSec(25 * 60);
+    setTimerRemainingSec(25 * 60);
+    setPomodoroPhase('focus');
+    setPomoRemainingSec(fresh.settings.pomodoro.focusMinutes * 60);
+    setCompletedFocusCycles(0);
+    setStopwatchSec(0);
+    setLaps([]);
+    setStore(fresh);
+    showToast(UI_TEXT[lang].toasts.dataReset);
   };
 
   const handleQuickAddSubject = useCallback(
@@ -654,7 +851,7 @@ export default function App() {
       );
       if (existing) {
         updateSettings({ activeSubjectId: existing.id });
-        showToast(`${existing.name} zaten listede — seçildi.`);
+        showToast(`${existing.name} ${UI_TEXT[lang].toasts.subjectExists}`);
         return;
       }
       const id = `sub-${Date.now()}`;
@@ -664,12 +861,13 @@ export default function App() {
         subjects: [...prev.subjects, { id, name: trimmed, color, goalHoursPerWeek: 3 }],
         settings: { ...prev.settings, activeSubjectId: id },
       }));
-      showToast(`"${trimmed}" dersi eklendi.`);
+      showToast(`"${trimmed}" ${UI_TEXT[lang].toasts.subjectAdded}`);
     },
-    [store.subjects, showToast]
+    [lang, store.subjects, showToast]
   );
 
-  const isProgressView = view !== 'timer';
+  const isSecondaryView = view !== 'timer';
+  const hasPhotoBg = Boolean(activeBg.image);
 
   return (
     <div
@@ -679,23 +877,27 @@ export default function App() {
         color: 'var(--st-text-primary)',
       }}
     >
-      {/* Snowy winter landscape background */}
+      {/* Selected Background Layer (4 scenic photos + minimal gradient) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: `url(${snowyWinterBg})` }}
+        className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center bg-no-repeat transition-all duration-500"
+        style={{
+          backgroundImage: activeBg.image ? `url(${activeBg.image})` : activeBg.previewGradient,
+        }}
       />
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 transition-colors duration-300"
         style={{
-          background: theme.isLight
-            ? isProgressView
-              ? 'linear-gradient(180deg, rgba(244,244,246,0.82) 0%, rgba(244,244,246,0.90) 100%)'
-              : 'linear-gradient(180deg, rgba(244,244,246,0.72) 0%, rgba(244,244,246,0.82) 100%)'
-            : isProgressView
-              ? 'linear-gradient(180deg, rgba(8,12,20,0.68) 0%, rgba(8,12,20,0.62) 48%, rgba(8,12,20,0.80) 100%)'
-              : 'linear-gradient(180deg, rgba(8,12,20,0.46) 0%, rgba(8,12,20,0.32) 48%, rgba(8,12,20,0.72) 100%)',
+          background: !hasPhotoBg
+            ? 'transparent'
+            : theme.isLight
+              ? isSecondaryView
+                ? 'linear-gradient(180deg, rgba(244,244,246,0.82) 0%, rgba(244,244,246,0.90) 100%)'
+                : 'linear-gradient(180deg, rgba(244,244,246,0.72) 0%, rgba(244,244,246,0.82) 100%)'
+              : isSecondaryView
+                ? 'linear-gradient(180deg, rgba(8,12,20,0.68) 0%, rgba(8,12,20,0.62) 48%, rgba(8,12,20,0.80) 100%)'
+                : 'linear-gradient(180deg, rgba(8,12,20,0.46) 0%, rgba(8,12,20,0.32) 48%, rgba(8,12,20,0.72) 100%)',
         }}
       />
 
@@ -726,14 +928,26 @@ export default function App() {
           </button>
 
           {/* Zone 2: Clean single-line navigation links */}
-          <nav aria-label="Ana gezinme" className="hidden md:flex items-center gap-6 text-[13px] font-medium">
+          <nav
+            aria-label={lang === 'en' ? 'Main navigation' : 'Ana gezinme'}
+            className="hidden md:flex items-center gap-6 text-[13px] font-medium"
+          >
             {(
               [
-                { id: 'timer', label: 'Zamanlayıcı', active: view === 'timer' },
-                { id: 'dashboard', label: 'İlerleme', active: isProgressView && view !== 'planner' && view !== 'habits' && view !== 'plant' },
-                { id: 'planner', label: 'Planlayıcı', active: view === 'planner' },
-                { id: 'habits', label: 'Alışkanlıklar', active: view === 'habits' },
-                { id: 'plant', label: 'Çalışma Bitkisi', active: view === 'plant' },
+                { id: 'timer', label: t.nav.timer, active: view === 'timer' },
+                {
+                  id: 'dashboard',
+                  label: t.nav.progress,
+                  active:
+                    view === 'dashboard' ||
+                    view === 'analytics' ||
+                    view === 'sessions' ||
+                    view === 'labels',
+                },
+                { id: 'planner', label: t.nav.planner, active: view === 'planner' },
+                { id: 'habits', label: t.nav.habits, active: view === 'habits' },
+                { id: 'plant', label: t.nav.plant, active: view === 'plant' },
+                { id: 'settings', label: t.nav.settings, active: view === 'settings' },
               ] as const
             ).map((link) => (
               <button
@@ -759,7 +973,7 @@ export default function App() {
       {/* Mobile bottom switcher */}
       {!isFullscreen && (
         <nav
-          aria-label="Mobil gezinme"
+          aria-label={lang === 'en' ? 'Mobile navigation' : 'Mobil gezinme'}
           className="md:hidden flex items-center justify-around border-b px-2 py-2 text-xs overflow-x-auto"
           style={{
             backgroundColor: 'var(--st-nav-bg)',
@@ -768,16 +982,20 @@ export default function App() {
         >
           {(
             [
-              { id: 'timer', label: 'Sayaç' },
-              { id: 'dashboard', label: 'İlerleme' },
-              { id: 'planner', label: 'Planlayıcı' },
-              { id: 'habits', label: 'Alışkanlık' },
-              { id: 'plant', label: 'Bitki' },
+              { id: 'timer', label: t.nav.mTimer },
+              { id: 'dashboard', label: t.nav.mProgress },
+              { id: 'planner', label: t.nav.mPlanner },
+              { id: 'habits', label: t.nav.mHabits },
+              { id: 'plant', label: t.nav.mPlant },
+              { id: 'settings', label: t.nav.mSettings },
             ] as const
           ).map((item) => {
             const active =
               item.id === 'dashboard'
-                ? view === 'dashboard' || view === 'analytics' || view === 'sessions' || view === 'labels'
+                ? view === 'dashboard' ||
+                  view === 'analytics' ||
+                  view === 'sessions' ||
+                  view === 'labels'
                 : view === item.id;
             return (
               <button
@@ -830,8 +1048,22 @@ export default function App() {
           onAddSubject={handleQuickAddSubject}
           quoteIndex={launchQuoteIndex}
           onToggleToolPanel={handleToggleToolPanel}
-          onToggleMini={() => setIsMiniOpen((prev) => !prev)}
+          onToggleMini={handleToggleMini}
           onToggleFullscreen={handleToggleFullscreen}
+        />
+      ) : view === 'settings' ? (
+        <SettingsView
+          settings={store.settings}
+          isMiniOpen={isMiniOpen}
+          isNativeMac={isNativeMac}
+          notificationPermission={notificationPermission}
+          onUpdateSettings={updateSettings}
+          onUpdatePomodoro={updatePomodoro}
+          onRequestNotifications={handleRequestNotifications}
+          onTestNotification={handleTestNotification}
+          onToggleMini={handleToggleMini}
+          onExportBackup={handleExportBackup}
+          onResetAllData={handleResetAllData}
         />
       ) : (
         <ProgressViews
@@ -847,7 +1079,7 @@ export default function App() {
               ...prev,
               sessions: [{ ...sess, id: `sess-${Date.now()}` }, ...prev.sessions],
             }));
-            showToast('Oturum kaydedildi.');
+            showToast(UI_TEXT[lang].toasts.manualSaved);
           }}
           onDeleteSession={(id) =>
             setStore((prev) => ({ ...prev, sessions: prev.sessions.filter((s) => s.id !== id) }))
@@ -938,20 +1170,25 @@ export default function App() {
         onRequestNotificationPermission={handleRequestNotifications}
       />
 
-      <MiniTimerWidget
-        isOpen={isMiniOpen}
-        mode={mode}
-        isRunning={isRunning}
-        displaySeconds={currentDisplaySeconds}
-        subjectName={activeSubject?.name ?? 'Genel'}
-        subjectColor={activeSubject?.color ?? theme.accent}
-        onToggleRun={handleToggleRun}
-        onReset={handleReset}
-        onClose={() => setIsMiniOpen(false)}
-      />
+      {/* In-page draggable mini widget fallback for web browsers (Electron uses native all-Spaces window) */}
+      {!isNativeMini && (
+        <MiniTimerWidget
+          isOpen={isMiniOpen}
+          mode={mode}
+          isRunning={isRunning}
+          displaySeconds={currentDisplaySeconds}
+          subjectName={activeSubjectLabel}
+          subjectColor={activeSubject?.color ?? theme.accent}
+          language={lang}
+          onToggleRun={handleToggleRun}
+          onReset={handleReset}
+          onClose={() => setIsMiniOpen(false)}
+        />
+      )}
 
       <ShortcutsModal
         isOpen={showShortcutsModal}
+        language={lang}
         onClose={() => setShowShortcutsModal(false)}
       />
 
@@ -960,8 +1197,8 @@ export default function App() {
         <button
           type="button"
           onClick={() => setShowShortcutsModal(true)}
-          aria-label="Klavye kısayollarını göster"
-          title="Klavye kısayolları (?)"
+          aria-label={t.shortcutsTitle}
+          title={`${t.stage.shortcuts} (?)`}
           className="hidden lg:flex fixed bottom-5 right-5 z-20 h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-medium cursor-pointer transition-opacity opacity-70 hover:opacity-100"
           style={{
             backgroundColor: 'var(--st-surface)',
@@ -971,7 +1208,7 @@ export default function App() {
           }}
         >
           <kbd className="font-mono text-[11px]">?</kbd>
-          <span>Kısayollar</span>
+          <span>{t.stage.shortcuts}</span>
         </button>
       )}
 
@@ -986,7 +1223,7 @@ export default function App() {
           }}
         >
           <WifiOff className="h-3.5 w-3.5 text-amber-400" />
-          <span>Çevrimdışı mod — tüm veriler cihazında güvende.</span>
+          <span>{t.stage.offline}</span>
         </div>
       )}
 

@@ -23,17 +23,28 @@ const MIME_TYPES = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.ico': 'image/x-icon',
 };
 
 let mainWindow = null;
+let miniWindow = null;
 let tray = null;
 let staticServer = null;
 let serverPort = 0;
 let powerSaveId = null;
 let isQuitting = false;
+let lastStatus = {
+  formatted: '25:00',
+  isRunning: false,
+  modeLabel: 'Çalışma',
+  subjectName: 'Matematik',
+  subjectColor: '#A855F7',
+  isClock: false,
+  language: 'tr',
+};
 
 function startStaticServer(distDir) {
   return new Promise((resolve, reject) => {
@@ -75,6 +86,90 @@ function sendCommand(command) {
   mainWindow.webContents.send('studiestimer:command', command);
 }
 
+function notifyMiniOpenChanged(isOpen) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send('studiestimer:mini-open-changed', Boolean(isOpen));
+}
+
+function relayStateToMini() {
+  if (!miniWindow || miniWindow.isDestroyed()) return;
+  miniWindow.webContents.send('studiestimer:mini-state', lastStatus);
+}
+
+function createMiniWindow() {
+  if (miniWindow && !miniWindow.isDestroyed()) {
+    return miniWindow;
+  }
+
+  miniWindow = new BrowserWindow({
+    width: 264,
+    height: 118,
+    minWidth: 220,
+    minHeight: 100,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    hasShadow: true,
+    fullscreenable: false,
+    show: false,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  // Keep mini timer floating across all macOS Spaces / Desktops and fullscreen apps
+  if (process.platform === 'darwin') {
+    miniWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    miniWindow.setAlwaysOnTop(true, 'floating', 1);
+  } else {
+    miniWindow.setVisibleOnAllWorkspaces(true);
+    miniWindow.setAlwaysOnTop(true, 'floating');
+  }
+
+  miniWindow.loadURL(`http://127.0.0.1:${serverPort}/?mini=1`);
+
+  miniWindow.once('ready-to-show', () => {
+    relayStateToMini();
+    if (miniWindow && !miniWindow.isDestroyed()) {
+      miniWindow.showInactive();
+      notifyMiniOpenChanged(true);
+    }
+  });
+
+  miniWindow.on('closed', () => {
+    miniWindow = null;
+    notifyMiniOpenChanged(false);
+  });
+
+  return miniWindow;
+}
+
+function setMiniWindowOpen(open) {
+  if (open) {
+    const win = createMiniWindow();
+    if (win.isVisible()) {
+      relayStateToMini();
+    } else if (win.webContents && !win.webContents.isLoading()) {
+      relayStateToMini();
+      win.showInactive();
+      notifyMiniOpenChanged(true);
+    }
+  } else if (miniWindow && !miniWindow.isDestroyed()) {
+    miniWindow.close();
+  }
+}
+
+function toggleMiniWindow() {
+  const isOpen = Boolean(miniWindow && !miniWindow.isDestroyed() && miniWindow.isVisible());
+  setMiniWindowOpen(!isOpen);
+}
+
 function toggleWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) {
     createWindow();
@@ -100,7 +195,8 @@ function createTray() {
   tray = new Tray(trayIcon);
   tray.setToolTip('Timer');
 
-  const updateMenu = (status = { formatted: '', isRunning: false, modeLabel: 'Hazır' }) => {
+  const updateMenu = (status = lastStatus) => {
+    const isEn = status.language === 'en';
     const contextMenu = Menu.buildFromTemplate([
       {
         label: status.formatted ? `${status.formatted} — ${status.modeLabel}` : 'Timer',
@@ -108,20 +204,24 @@ function createTray() {
       },
       { type: 'separator' },
       {
-        label: status.isRunning ? 'Duraklat' : 'Başlat',
+        label: status.isRunning ? (isEn ? 'Pause' : 'Duraklat') : (isEn ? 'Start' : 'Başlat'),
         click: () => sendCommand('toggle-run'),
       },
       {
-        label: 'Sıfırla',
+        label: isEn ? 'Reset' : 'Sıfırla',
         click: () => sendCommand('reset'),
+      },
+      {
+        label: isEn ? 'Mini Timer (All Desktops)' : 'Mini Zamanlayıcı (Tüm Masaüstleri)',
+        click: () => toggleMiniWindow(),
       },
       { type: 'separator' },
       {
-        label: 'Pencereyi Göster / Gizle',
+        label: isEn ? 'Show / Hide Window' : 'Pencereyi Göster / Gizle',
         click: () => toggleWindow(),
       },
       {
-        label: 'Çıkış',
+        label: isEn ? 'Quit' : 'Çıkış',
         accelerator: 'CommandOrControl+Q',
         click: () => {
           isQuitting = true;
@@ -140,13 +240,20 @@ function createTray() {
     const formatted = typeof safePayload.formatted === 'string' ? safePayload.formatted : '';
     const isRunning = Boolean(safePayload.isRunning);
     const modeLabel = typeof safePayload.modeLabel === 'string' ? safePayload.modeLabel : 'Odak';
+    const subjectName = typeof safePayload.subjectName === 'string' ? safePayload.subjectName : '';
+    const subjectColor = typeof safePayload.subjectColor === 'string' ? safePayload.subjectColor : '#A855F7';
+    const isClock = Boolean(safePayload.isClock);
+    const language = safePayload.language === 'en' ? 'en' : 'tr';
+
+    lastStatus = { formatted, isRunning, modeLabel, subjectName, subjectColor, isClock, language };
+    relayStateToMini();
 
     if (tray) {
       tray.setToolTip(isRunning && formatted ? `${formatted} — ${modeLabel} | Timer` : 'Timer');
       if (process.platform === 'darwin') {
         tray.setTitle(isRunning && formatted ? ` ${formatted}` : '');
       }
-      updateMenu({ formatted, isRunning, modeLabel });
+      updateMenu(lastStatus);
     }
     if (process.platform === 'darwin' && app.dock) {
       app.dock.setBadge(isRunning && formatted ? formatted : '');
@@ -185,6 +292,7 @@ function createAppMenu() {
       submenu: [
         { label: 'Başlat / Duraklat', accelerator: 'CommandOrControl+Shift+P', click: () => sendCommand('toggle-run') },
         { label: 'Sıfırla', accelerator: 'CommandOrControl+R', click: () => sendCommand('reset') },
+        { label: 'Mini Zamanlayıcı', accelerator: 'CommandOrControl+Shift+M', click: () => toggleMiniWindow() },
         { type: 'separator' },
         { label: 'Tam Ekran', role: 'togglefullscreen' },
       ],
@@ -258,6 +366,20 @@ ipcMain.on('studiestimer:keep-awake', (_event, enabled) => {
   }
 });
 
+ipcMain.on('studiestimer:mini-toggle', () => {
+  toggleMiniWindow();
+});
+
+ipcMain.on('studiestimer:mini-set-open', (_event, open) => {
+  setMiniWindowOpen(Boolean(open));
+});
+
+ipcMain.on('studiestimer:mini-command', (_event, command) => {
+  if (command === 'toggle-run' || command === 'reset' || command === 'toggle-mini') {
+    sendCommand(command);
+  }
+});
+
 app.whenReady().then(async () => {
   const distDir = path.join(__dirname, '..', 'dist');
   await startStaticServer(distDir);
@@ -267,6 +389,7 @@ app.whenReady().then(async () => {
 
   globalShortcut.register('CommandOrControl+Shift+Space', () => toggleWindow());
   globalShortcut.register('CommandOrControl+Shift+P', () => sendCommand('toggle-run'));
+  globalShortcut.register('CommandOrControl+Shift+M', () => toggleMiniWindow());
 
   app.on('activate', () => {
     if (!mainWindow || mainWindow.isDestroyed()) {
@@ -279,6 +402,10 @@ app.whenReady().then(async () => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  if (miniWindow && !miniWindow.isDestroyed()) {
+    miniWindow.destroy();
+    miniWindow = null;
+  }
 });
 
 app.on('will-quit', () => {

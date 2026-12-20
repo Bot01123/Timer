@@ -26,6 +26,8 @@ export const DEFAULT_SUBJECTS: SubjectLabel[] = [
 ];
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  language: 'tr',
+  backgroundId: 'snow',
   themeId: 'obsidian',
   timerStyle: 'classic',
   digitSize: 'large',

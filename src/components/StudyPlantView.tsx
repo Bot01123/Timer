@@ -1,3 +1,5 @@
+import type { AppLanguage } from '../types/study';
+import { localizePlantStage } from '../utils/i18n';
 import type { PlantStage } from '../utils/timerLogic';
 import { formatDurationShort } from '../utils/timerLogic';
 
@@ -11,15 +13,25 @@ interface StudyPlantViewProps {
   streak: number;
   topSubjectName?: string;
   stage: PlantStage;
+  language: AppLanguage;
 }
 
-const STAGES = [
+const STAGES_TR = [
   { stage: 1, title: 'Tohum', hours: '0 sa' },
   { stage: 2, title: 'Filiz', hours: '2 sa' },
   { stage: 3, title: 'Genç Fidan', hours: '8 sa' },
   { stage: 4, title: 'Yapraklı Bitki', hours: '20 sa' },
   { stage: 5, title: 'Çiçeklenen', hours: '45 sa' },
   { stage: 6, title: 'Ulu Ağaç', hours: '90 sa' },
+];
+
+const STAGES_EN = [
+  { stage: 1, title: 'Seed', hours: '0 h' },
+  { stage: 2, title: 'Sprout', hours: '2 h' },
+  { stage: 3, title: 'Sapling', hours: '8 h' },
+  { stage: 4, title: 'Leafy Plant', hours: '20 h' },
+  { stage: 5, title: 'Blooming', hours: '45 h' },
+  { stage: 6, title: 'Great Tree', hours: '90 h' },
 ];
 
 export function StudyPlantView({
@@ -32,17 +44,27 @@ export function StudyPlantView({
   streak,
   topSubjectName,
   stage,
+  language,
 }: StudyPlantViewProps) {
+  const isEn = language === 'en';
   const totalHours = (lifetimeSeconds / 3600).toFixed(1);
+  const localized = localizePlantStage(stage, language);
+  const stageList = isEn ? STAGES_EN : STAGES_TR;
 
   return (
     <div className="st-fade-up space-y-8">
       <div>
-        <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">Çalışma Bitkisi</h1>
+        <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight">
+          {isEn ? 'Study Plant' : 'Çalışma Bitkisi'}
+        </h1>
         <p className="mt-1 text-sm" style={{ color: 'var(--st-text-secondary)' }}>
           {sessionCount === 0
-            ? 'Bu bitki tamamen sana özeldir. İlk gerçek çalışma oturumunu tamamladığında tohumun filizlenmeye başlar.'
-            : 'Tüm büyüme verileri yalnızca bu cihazda kaydettiğin gerçek çalışma oturumlarından hesaplanır.'}
+            ? isEn
+              ? 'This plant is uniquely yours. Complete your first real focus session to sprout the seed.'
+              : 'Bu bitki tamamen sana özeldir. İlk gerçek çalışma oturumunu tamamladığında tohumun filizlenmeye başlar.'
+            : isEn
+              ? 'All growth data is calculated strictly from your real recorded sessions on this device.'
+              : 'Tüm büyüme verileri yalnızca bu cihazda kaydettiğin gerçek çalışma oturumlarından hesaplanır.'}
         </p>
       </div>
 
@@ -50,21 +72,13 @@ export function StudyPlantView({
         className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center rounded-2xl border p-8 sm:p-10 backdrop-blur-md"
         style={{ backgroundColor: 'var(--st-surface)', borderColor: 'var(--st-border)' }}
       >
-        {/* Dynamic Botanical SVG Illustration */}
         <div className="flex items-center justify-center">
           <div className="relative flex h-72 w-72 items-center justify-center rounded-full" style={{ background: 'radial-gradient(circle, rgba(16,185,129,0.18) 0%, transparent 70%)' }}>
-            <svg viewBox="0 0 240 240" className="h-64 w-64" role="img" aria-label={`Çalışma bitkisi: ${stage.title}`}>
-              {/* Ceramic pot */}
+            <svg viewBox="0 0 240 240" className="h-64 w-64" role="img" aria-label={`${isEn ? 'Study plant' : 'Çalışma bitkisi'}: ${localized.title}`}>
               <path d="M84 176 L156 176 L146 218 L94 218 Z" fill="#2c2523" stroke="rgba(255,255,255,0.18)" strokeWidth="2" />
               <rect x="78" y="166" width="84" height="12" rx="4" fill="#3b312e" stroke="rgba(255,255,255,0.18)" strokeWidth="2" />
               <ellipse cx="120" cy="176" rx="33" ry="4" fill="#181311" />
-
-              {/* Stage 1: Seed */}
-              {stage.stage === 1 && (
-                <ellipse cx="120" cy="166" rx="7" ry="5" fill="#d97706" />
-              )}
-
-              {/* Stage 2+: Main stem */}
+              {stage.stage === 1 && <ellipse cx="120" cy="166" rx="7" ry="5" fill="#d97706" />}
               {stage.stage >= 2 && (
                 <path
                   d={
@@ -82,24 +96,18 @@ export function StudyPlantView({
                   strokeLinecap="round"
                 />
               )}
-
-              {/* Stage 2: First leaves */}
               {stage.stage >= 2 && (
                 <>
                   <path d="M120 144 Q102 132 98 118 Q115 122 120 144 Z" fill="#10b981" />
                   <path d="M120 142 Q138 130 142 116 Q125 120 120 142 Z" fill="#34d399" />
                 </>
               )}
-
-              {/* Stage 3: Middle leaves */}
               {stage.stage >= 3 && (
                 <>
                   <path d="M119 124 Q90 114 82 94 Q108 100 119 124 Z" fill="#059669" />
                   <path d="M120 120 Q150 110 158 90 Q132 96 120 120 Z" fill="#10b981" />
                 </>
               )}
-
-              {/* Stage 4: Upper canopy */}
               {stage.stage >= 4 && (
                 <>
                   <path d="M120 102 Q88 86 78 66 Q106 72 120 102 Z" fill="#34d399" />
@@ -107,8 +115,6 @@ export function StudyPlantView({
                   <path d="M120 88 Q108 62 120 48 Q132 62 120 88 Z" fill="#6ee7b7" />
                 </>
               )}
-
-              {/* Stage 5+: Blossoms */}
               {stage.stage >= 5 && (
                 <>
                   <circle cx="88" cy="70" r="8" fill="#ec4899" opacity="0.9" />
@@ -119,8 +125,6 @@ export function StudyPlantView({
                   <circle cx="120" cy="48" r="3.5" fill="#fef3c7" />
                 </>
               )}
-
-              {/* Stage 6: Full glowing crown */}
               {stage.stage >= 6 && (
                 <>
                   <circle cx="72" cy="100" r="10" fill="#10b981" opacity="0.7" />
@@ -133,25 +137,30 @@ export function StudyPlantView({
           </div>
         </div>
 
-        {/* Progress details */}
         <div className="space-y-6">
           <div>
             <p className="text-xs font-medium" style={{ color: 'var(--st-accent)' }}>
-              Aşama {stage.stage} / 6
+              {isEn ? 'Stage' : 'Aşama'} {stage.stage} / 6
             </p>
-            <h2 className="mt-1 font-display text-3xl font-semibold tracking-tight">{stage.title}</h2>
+            <h2 className="mt-1 font-display text-3xl font-semibold tracking-tight">{localized.title}</h2>
             <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--st-text-secondary)' }}>
-              {stage.description}
+              {localized.description}
             </p>
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs tabular-nums">
               <span style={{ color: 'var(--st-text-secondary)' }}>
-                Toplam süre: {totalHours} saat
+                {isEn ? `Total time: ${totalHours} h` : `Toplam süre: ${totalHours} saat`}
               </span>
               <span style={{ color: 'var(--st-text-muted)' }}>
-                {stage.nextHours ? `Sonraki aşama: ${stage.nextHours} saat` : 'Maksimum aşama'}
+                {stage.nextHours
+                  ? isEn
+                    ? `Next stage: ${stage.nextHours} h`
+                    : `Sonraki aşama: ${stage.nextHours} saat`
+                  : isEn
+                    ? 'Max stage'
+                    : 'Maksimum aşama'}
               </span>
             </div>
             <div className="h-2.5 w-full rounded-full overflow-hidden" style={{ backgroundColor: 'var(--st-border)' }}>
@@ -167,27 +176,27 @@ export function StudyPlantView({
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-4 pt-2">
             <div>
-              <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>Toplam Süre</p>
+              <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>{isEn ? 'Total Time' : 'Toplam Süre'}</p>
               <p className="mt-1 font-display text-lg font-semibold tabular-nums">{formatDurationShort(lifetimeSeconds)}</p>
             </div>
             <div>
-              <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>Bugün</p>
+              <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>{isEn ? 'Today' : 'Bugün'}</p>
               <p className="mt-1 font-display text-lg font-semibold tabular-nums">{formatDurationShort(todaySeconds)}</p>
             </div>
             <div>
-              <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>Son 7 Gün</p>
+              <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>{isEn ? 'Last 7 Days' : 'Son 7 Gün'}</p>
               <p className="mt-1 font-display text-lg font-semibold tabular-nums">{formatDurationShort(weekSeconds)}</p>
             </div>
             <div>
-              <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>Oturumlar</p>
+              <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>{isEn ? 'Sessions' : 'Oturumlar'}</p>
               <p className="mt-1 font-display text-lg font-semibold tabular-nums">{sessionCount}</p>
             </div>
             <div>
-              <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>Seri</p>
-              <p className="mt-1 font-display text-lg font-semibold tabular-nums">{streak} gün</p>
+              <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>{isEn ? 'Streak' : 'Seri'}</p>
+              <p className="mt-1 font-display text-lg font-semibold tabular-nums">{streak} {isEn ? 'days' : 'gün'}</p>
             </div>
             <div>
-              <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>Biten Görev</p>
+              <p className="text-xs" style={{ color: 'var(--st-text-muted)' }}>{isEn ? 'Done Tasks' : 'Biten Görev'}</p>
               <p className="mt-1 font-display text-lg font-semibold tabular-nums">{completedTasksCount}</p>
             </div>
           </div>
@@ -195,19 +204,24 @@ export function StudyPlantView({
           {(topSubjectName || habitCheckCount > 0) && (
             <div className="pt-3 border-t flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ borderColor: 'var(--st-border)', color: 'var(--st-text-secondary)' }}>
               {topSubjectName && (
-                <span>En çok çalışılan ders: <strong style={{ color: 'var(--st-text-primary)' }}>{topSubjectName}</strong></span>
+                <span>
+                  {isEn ? 'Top subject: ' : 'En çok çalışılan ders: '}
+                  <strong style={{ color: 'var(--st-text-primary)' }}>{topSubjectName}</strong>
+                </span>
               )}
               {habitCheckCount > 0 && (
-                <span>Toplam alışkanlık işareti: <strong style={{ color: 'var(--st-text-primary)' }}>{habitCheckCount}</strong></span>
+                <span>
+                  {isEn ? 'Habit check-ins: ' : 'Toplam alışkanlık işareti: '}
+                  <strong style={{ color: 'var(--st-text-primary)' }}>{habitCheckCount}</strong>
+                </span>
               )}
             </div>
           )}
         </div>
       </div>
 
-      {/* Growth timeline */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {STAGES.map((st) => {
+        {stageList.map((st) => {
           const unlocked = stage.stage >= st.stage;
           return (
             <div

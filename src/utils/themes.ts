@@ -196,6 +196,29 @@ export const STUDY_QUOTES: Array<{ text: string; author?: string }> = [
   { text: 'En uzun yolculuklar bile tek bir dikkatli adımla başlar.' },
 ];
 
+export const STUDY_QUOTES_EN: Array<{ text: string; author?: string }> = [
+  { text: 'The secret of getting ahead is getting started.', author: 'Mark Twain' },
+  { text: 'Small daily disciplines compound into extraordinary results.' },
+  { text: 'Commit to just one uninterrupted block of focus at a time.' },
+  { text: 'Work quietly and let your results speak for themselves.' },
+  { text: 'Do not wait for the perfect moment; these 25 minutes are enough.' },
+  { text: 'Deep focus is the superpower of the modern world.' },
+  { text: 'Every finished session sharpens your mind a little more.' },
+  { text: 'A mind that rests regularly stays focused longer.' },
+  { text: 'Hard topics become easy habits once you break them into blocks.' },
+  { text: 'Focus minutes planted today become the quiet foundation of tomorrow.' },
+  { text: 'Discipline takes over when motivation fades.' },
+  { text: 'Keeping promises to yourself builds lasting confidence.' },
+  { text: 'One hour of deep work beats four hours of scattered effort.' },
+  { text: 'Patient repetition turns knowledge into mastery.' },
+  { text: 'Guarding your attention means guarding your time.' },
+  { text: 'Do not fear moving slowly; fear standing still.' },
+  { text: 'Like snowflakes, small efforts gather to cover the mountain.' },
+  { text: 'Starting is half the journey; continuing is mastery.' },
+  { text: 'Every focused minute is a gift to your future self.' },
+  { text: 'Even the longest journey begins with a single mindful step.' },
+];
+
 const LAST_QUOTE_KEY = 'timer_last_quote_idx_v1';
 
 export function pickNextLaunchQuoteIndex(total: number, storage?: Pick<Storage, 'getItem' | 'setItem'>): number {

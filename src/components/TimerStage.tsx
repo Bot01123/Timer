@@ -23,8 +23,9 @@ import type {
   SubjectLabel,
   TimerMode,
 } from '../types/study';
+import { getLocalizedSubjectName, UI_TEXT } from '../utils/i18n';
 import { formatTimerDisplay } from '../utils/timerLogic';
-import { STUDY_QUOTES } from '../utils/themes';
+import { STUDY_QUOTES, STUDY_QUOTES_EN } from '../utils/themes';
 import { TimerDigits } from './TimerDigits';
 
 export type ActiveToolPanel = 'tasks' | 'sound' | 'room' | 'style' | null;
@@ -62,12 +63,12 @@ interface TimerStageProps {
   onToggleFullscreen: () => void;
 }
 
-const TIMER_PRESETS: Array<{ label: string; seconds: number }> = [
-  { label: '15 dk', seconds: 15 * 60 },
-  { label: '25 dk', seconds: 25 * 60 },
-  { label: '45 dk', seconds: 45 * 60 },
-  { label: '1 sa', seconds: 60 * 60 },
-  { label: '2 sa', seconds: 120 * 60 },
+const TIMER_PRESETS: Array<{ label: Record<'tr' | 'en', string>; seconds: number }> = [
+  { label: { tr: '15 dk', en: '15m' }, seconds: 15 * 60 },
+  { label: { tr: '25 dk', en: '25m' }, seconds: 25 * 60 },
+  { label: { tr: '45 dk', en: '45m' }, seconds: 45 * 60 },
+  { label: { tr: '1 sa', en: '1h' }, seconds: 60 * 60 },
+  { label: { tr: '2 sa', en: '2h' }, seconds: 120 * 60 },
 ];
 
 const POMO_PRESETS: Array<{ label: string; focus: number; shortBreak: number; longBreak: number }> = [
@@ -143,8 +144,11 @@ export function TimerStage({
     (mode === 'stopwatch' && displaySeconds > 0) ||
     ((mode === 'timer' || mode === 'pomodoro') && displaySeconds < initialDurationSeconds && displaySeconds > 0);
 
-  const quote = STUDY_QUOTES[quoteIndex % STUDY_QUOTES.length];
-  const dateString = clockNow.toLocaleDateString('tr-TR', {
+  const lang = settings.language;
+  const st = UI_TEXT[lang].stage;
+  const quoteList = lang === 'en' ? STUDY_QUOTES_EN : STUDY_QUOTES;
+  const quote = quoteList[quoteIndex % quoteList.length];
+  const dateString = clockNow.toLocaleDateString(lang === 'en' ? 'en-US' : 'tr-TR', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -172,10 +176,10 @@ export function TimerStage({
         >
           {(
             [
-              { id: 'timer', label: 'Zamanlayıcı' },
-              { id: 'clock', label: 'Saat' },
-              { id: 'pomodoro', label: 'Pomodoro' },
-              { id: 'stopwatch', label: 'Kronometre' },
+              { id: 'timer', label: UI_TEXT[lang].modes.timer },
+              { id: 'clock', label: UI_TEXT[lang].modes.clock },
+              { id: 'pomodoro', label: UI_TEXT[lang].modes.pomodoro },
+              { id: 'stopwatch', label: UI_TEXT[lang].modes.stopwatch },
             ] as const
           ).map((item) => {
             const active = mode === item.id;
@@ -202,9 +206,9 @@ export function TimerStage({
           <div className="flex items-center gap-5 text-[13px]">
             {(
               [
-                { id: 'focus', label: 'Odak' },
-                { id: 'shortBreak', label: 'Kısa Mola' },
-                { id: 'longBreak', label: 'Uzun Mola' },
+                { id: 'focus', label: UI_TEXT[lang].phases.focus },
+                { id: 'shortBreak', label: UI_TEXT[lang].phases.shortBreak },
+                { id: 'longBreak', label: UI_TEXT[lang].phases.longBreak },
               ] as const
             ).map((phase) => {
               const active = pomodoroPhase === phase.id;
@@ -248,7 +252,7 @@ export function TimerStage({
               >
                 {subjects.map((sub) => (
                   <option key={sub.id} value={sub.id} style={{ backgroundColor: '#18181b', color: '#fff' }}>
-                    {sub.name}
+                    {getLocalizedSubjectName(sub, lang)}
                   </option>
                 ))}
               </select>
@@ -275,8 +279,8 @@ export function TimerStage({
                         setNewSubjectName('');
                       }
                     }}
-                    placeholder="Ders adı..."
-                    aria-label="Yeni ders adı"
+                    placeholder={st.subjectPlaceholder}
+                    aria-label={st.subjectPlaceholder}
                     className="w-28 rounded-full border px-2.5 py-0.5 text-xs focus:outline-none"
                     style={{
                       backgroundColor: 'var(--st-nav-bg)',
@@ -289,11 +293,11 @@ export function TimerStage({
                     className="rounded-full px-2 py-0.5 text-[11px] font-semibold cursor-pointer"
                     style={{ backgroundColor: 'var(--st-btn-bg)', color: 'var(--st-btn-text)' }}
                   >
-                    Ekle
+                    {st.add}
                   </button>
                   <button
                     type="button"
-                    aria-label="Vazgeç"
+                    aria-label={st.cancel}
                     onClick={() => {
                       setIsAddingSubject(false);
                       setNewSubjectName('');
@@ -307,8 +311,8 @@ export function TimerStage({
                 <button
                   type="button"
                   onClick={() => setIsAddingSubject(true)}
-                  aria-label="Yeni ders ekle"
-                  title="Kendi dersini ekle"
+                  aria-label={lang === 'en' ? 'Add new subject' : 'Yeni ders ekle'}
+                  title={lang === 'en' ? 'Add your own subject' : 'Kendi dersini ekle'}
                   className="inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-[11px] font-medium opacity-80 hover:opacity-100 cursor-pointer transition-opacity"
                   style={{
                     backgroundColor: 'var(--st-surface)',
@@ -317,7 +321,7 @@ export function TimerStage({
                   }}
                 >
                   <Plus className="h-2.5 w-2.5" />
-                  <span>Ders</span>
+                  <span>{st.addSubject}</span>
                 </button>
               )}
             </div>
@@ -349,7 +353,7 @@ export function TimerStage({
 
         {mode === 'timer' && !isRunning && canEditDuration && settings.timerStyle === 'classic' && (
           <span className="text-xs font-medium tracking-wide -mb-3" style={{ color: 'var(--st-text-muted)' }}>
-            Süreyi ayarla
+            {st.adjustDuration}
           </span>
         )}
 
@@ -364,6 +368,7 @@ export function TimerStage({
             isClockMode={mode === 'clock'}
             ampmLabel={ampmLabel}
             showSeconds={mode === 'clock' ? settings.showSecondsInClock : true}
+            language={lang}
             onChangeDuration={onChangeTimerDuration}
           />
         </div>
@@ -373,9 +378,10 @@ export function TimerStage({
           <div className="flex flex-wrap items-center justify-center gap-2">
             {TIMER_PRESETS.map((preset) => {
               const isActive = initialDurationSeconds === preset.seconds && displaySeconds === preset.seconds;
+              const pLabel = preset.label[lang];
               return (
                 <button
-                  key={preset.label}
+                  key={preset.seconds}
                   type="button"
                   onClick={() => onChangeTimerDuration(preset.seconds)}
                   className="whitespace-nowrap shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium tabular-nums border transition-colors cursor-pointer"
@@ -385,7 +391,7 @@ export function TimerStage({
                     color: isActive ? 'var(--st-text-primary)' : 'var(--st-text-secondary)',
                   }}
                 >
-                  {preset.label}
+                  {pLabel}
                 </button>
               );
             })}
@@ -396,11 +402,11 @@ export function TimerStage({
           <div className="flex flex-col items-center gap-3">
             <div className="flex items-center gap-2 text-xs tabular-nums" style={{ color: 'var(--st-text-muted)' }}>
               <span>
-                Döngü {cycleIndex + 1} / {settings.pomodoro.cyclesBeforeLongBreak}
+                {st.cycle} {cycleIndex + 1} / {settings.pomodoro.cyclesBeforeLongBreak}
               </span>
               <span aria-hidden="true">·</span>
               <span>
-                Bugün {completedFocusCycles} tamamlandı
+                {st.doneToday} {completedFocusCycles} {st.completedSuffix}
               </span>
             </div>
             <div className="flex items-center gap-2" aria-label="Pomodoro döngü göstergesi">
@@ -453,8 +459,8 @@ export function TimerStage({
               <button
                 type="button"
                 onClick={onReset}
-                aria-label="Sıfırla"
-                title="Sıfırla (R)"
+                aria-label={UI_TEXT[lang].mini.reset}
+                title={`${UI_TEXT[lang].mini.reset} (R)`}
                 className="flex h-12 w-12 items-center justify-center rounded-full border transition-transform active:scale-95 cursor-pointer"
                 style={{
                   backgroundColor: 'var(--st-surface)',
@@ -478,21 +484,21 @@ export function TimerStage({
               {isRunning ? (
                 <>
                   <Pause className="h-4.5 w-4.5 fill-current" />
-                  <span>Duraklat</span>
+                  <span>{st.pause}</span>
                 </>
               ) : (
                 <>
                   <Play className="h-4.5 w-4.5 fill-current" />
                   <span>
                     {hasElapsedProgress
-                      ? 'Devam Et'
+                      ? st.resume
                       : mode === 'pomodoro'
                         ? pomodoroPhase === 'focus'
-                          ? 'Odak Başlat'
-                          : 'Mola Başlat'
+                          ? st.startFocus
+                          : st.startBreak
                         : mode === 'stopwatch'
-                          ? 'Kronometreyi Başlat'
-                          : 'Zamanlayıcıyı Başlat'}
+                          ? st.startStopwatch
+                          : st.startTimer}
                   </span>
                 </>
               )}
@@ -511,13 +517,13 @@ export function TimerStage({
                     color: 'var(--st-text-primary)',
                   }}
                 >
-                  Tur
+                  {st.lap}
                 </button>
                 <button
                   type="button"
                   onClick={onFinishSave}
-                  aria-label="Oturumu kaydet ve bitir"
-                  title="Oturumu kaydet"
+                  aria-label={st.save}
+                  title={st.save}
                   className="flex h-12 w-12 items-center justify-center rounded-full border cursor-pointer transition-colors"
                   style={{
                     backgroundColor: 'var(--st-surface)',
@@ -534,8 +540,8 @@ export function TimerStage({
               <button
                 type="button"
                 onClick={onSkipPhase}
-                aria-label="Sonraki aşamaya geç"
-                title="Sonraki aşamaya geç"
+                aria-label="Skip phase"
+                title="Skip phase"
                 className="flex h-12 w-12 items-center justify-center rounded-full border cursor-pointer transition-colors"
                 style={{
                   backgroundColor: 'var(--st-surface)',
@@ -558,7 +564,7 @@ export function TimerStage({
                   color: 'var(--st-text-primary)',
                 }}
               >
-                Kaydet
+                {st.save}
               </button>
             )}
           </div>
@@ -574,7 +580,7 @@ export function TimerStage({
                   className="flex items-center justify-between py-1.5"
                   style={{ color: 'var(--st-text-secondary)', borderColor: 'var(--st-border)' }}
                 >
-                  <span>Tur {laps.length - idx}</span>
+                  <span>{st.lap} {laps.length - idx}</span>
                   <span className="font-mono" style={{ color: 'var(--st-text-primary)' }}>
                     {formatTimerDisplay(lapSec, lapSec >= 3600)}
                   </span>
@@ -589,7 +595,7 @@ export function TimerStage({
       <div className="flex flex-col items-center gap-4 w-full max-w-2xl">
         <div
           role="group"
-          aria-label="Çalışma araçları"
+          aria-label="Study tools"
           className="flex flex-wrap items-center justify-center gap-1 rounded-full border p-1.5"
           style={{
             backgroundColor: 'var(--st-surface)',
@@ -608,7 +614,7 @@ export function TimerStage({
             }}
           >
             <CheckSquare className="h-3.5 w-3.5" />
-            <span>Görevler</span>
+            <span>{st.tasks}</span>
           </button>
 
           <button
@@ -628,7 +634,7 @@ export function TimerStage({
             }}
           >
             <Volume2 className="h-3.5 w-3.5" />
-            <span>Ses{activeSoundCount > 0 ? ` (${activeSoundCount})` : ''}</span>
+            <span>{st.sound}{activeSoundCount > 0 ? ` (${activeSoundCount})` : ''}</span>
           </button>
 
           <button
@@ -642,7 +648,7 @@ export function TimerStage({
             }}
           >
             <Coffee className="h-3.5 w-3.5" />
-            <span>Odak Odası</span>
+            <span>{st.room}</span>
           </button>
 
           <button
@@ -656,7 +662,7 @@ export function TimerStage({
             }}
           >
             <Palette className="h-3.5 w-3.5" />
-            <span>Stil</span>
+            <span>{st.style}</span>
           </button>
 
           <button
@@ -670,7 +676,7 @@ export function TimerStage({
             }}
           >
             <PictureInPicture2 className="h-3.5 w-3.5" />
-            <span>Mini</span>
+            <span>{st.mini}</span>
           </button>
 
           <button
@@ -684,7 +690,7 @@ export function TimerStage({
             }}
           >
             {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-            <span>{isFullscreen ? 'Çıkış' : 'Tam ekran'}</span>
+            <span>{isFullscreen ? st.exitFullscreen : st.fullscreen}</span>
           </button>
         </div>
 
