@@ -1,4 +1,4 @@
-                                                         --ENGLİSH--
+                                       --ENGLİSH--
 ## Timer v0.2.0
 
 The first stable desktop release of **Timer**, a completely offline-capable app designed for focus and study sessions.
@@ -28,7 +28,7 @@ The first stable desktop release of **Timer**, a completely offline-capable app 
 
 
 
-                                                         --TÜRKÇE--
+                                       --TÜRKÇE--
 ## Timer v0.2.0
 
 Odaklanma ve ders çalışma süreçleri için tasarlanmış, tamamen çevrimdışı çalışabilen **Timer** uygulamasının ilk kararlı masaüstü sürümü.
