@@ -22,7 +22,7 @@ Timer is a clean, distraction-free focus and study app that works completely off
 - **macOS:** 12.0 Monterey or later
 - **Windows:** Windows 10 / 11 (64-bit)
 
-## Language Support
+## Language Supports
 - **Turkish**
 - **English**
 
@@ -51,3 +51,7 @@ Timer, dikkat dağıtan unsurlardan uzak, tamamen çevrimdışı çalışabilen 
 
 - **macOS:** 12.0 Monterey veya üzeri
 - **Windows:** Windows 10 / 11 (64-bit)
+
+## Dil Destekleri
+- **Türkçe**
+- **İngilizce**
