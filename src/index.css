@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  --font-body: "DM Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  --st-bg: #0f0f0f;
+  --st-bg-gradient: none;
+  --st-surface: rgba(255, 255, 255, 0.065);
+  --st-surface-hover: rgba(255, 255, 255, 0.11);
+  --st-surface-active: rgba(255, 255, 255, 0.15);
+  --st-border: rgba(255, 255, 255, 0.11);
+  --st-text-primary: #ffffff;
+  --st-text-secondary: rgba(255, 255, 255, 0.72);
+  --st-text-muted: rgba(255, 255, 255, 0.46);
+  --st-btn-bg: #ffffff;
+  --st-btn-text: #0f0f0f;
+  --st-accent: #a855f7;
+  --st-accent-2: #ec4899;
+  --st-nav-bg: rgba(15, 15, 15, 0.65);
+  --st-flip-bg: #19191b;
+  --st-flip-top: #1f1f22;
+  --st-flip-divider: rgba(0, 0, 0, 0.55);
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--st-bg);
+  color: var(--st-text-primary);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek range sliders for audio mixer */
+input[type="range"].st-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: var(--st-surface-active);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].st-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--st-text-primary);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s var(--ease-out-strong);
+}
+
+input[type="range"].st-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+input[type="range"].st-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: 9999px;
+  background: var(--st-text-primary);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+/* Authentic split-flap flip clock card animation */
+@keyframes flipTopFold {
+  0% {
+    transform: rotateX(0deg);
+  }
+  100% {
+    transform: rotateX(-90deg);
+  }
+}
+
+@keyframes flipBottomUnfold {
+  0% {
+    transform: rotateX(90deg);
+  }
+  100% {
+    transform: rotateX(0deg);
+  }
+}
+
+.flip-perspective {
+  perspective: 900px;
+}
+
+.flip-top-anim {
+  transform-origin: bottom center;
+  animation: flipTopFold 0.24s ease-in forwards;
+}
+
+.flip-bottom-anim {
+  transform-origin: top center;
+  animation: flipBottomUnfold 0.26s ease-out 0.22s both;
+}
+
+@keyframes stFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.st-fade-up {
+  animation: stFadeUp 0.22s var(--ease-out-strong) both;
+}
+
+/* Remove number input spinners */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+/* Minimal scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--st-border);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--st-surface-active);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-top-anim,
+  .flip-bottom-anim,
+  .st-fade-up {
+    animation: none !important;
+  }
+}

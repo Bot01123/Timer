@@ -1,0 +1,6 @@
+{
+  "name": "StudiesTimer",
+  "description": "MacBook Air M1 için tasarlanmış estetik çalışma zamanlayıcısı, Pomodoro, flip saat, ortam sesleri, görev planlayıcı ve ilerleme takip uygulaması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
