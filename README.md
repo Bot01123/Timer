@@ -1,54 +1,51 @@
-                                       --ENGLİSH--
-## Timer v0.2.0
+                                         --ENGLİSH--
+## Timer v0.3.0
 
-The first stable desktop release of **Timer**, a completely offline-capable app designed for focus and study sessions.
+Timer is a clean, distraction-free focus and study app that works completely offline. With v0.3.0, it introduces a dedicated Settings section, full English language support, selectable scenic backgrounds and a floating Mini Timer that stays visible across all macOS Spaces.
 
-## Key Features
+## What's New
 
-- **4 Working Modes:** Timer, Clock, Pomodoro, and Stopwatch
-- **3 Display Styles:** Classic, Flip Clock, and Studio ring
-- **12 Ambient Sounds & 4 Alarms:** Offline-synthesized ambient sounds such as rain, fireplace, forest, cafe, and ocean, plus customizable completion alarms
-- **Subject Management:** 9 default subjects (*Math, Physics, Chemistry, Biology, Literature, Geography, History, English, German*) and quick `+ Subject` adding right from the timer screen
-- **Progress and Planning:** Overview dashboard, Analytics charts, Session History (CSV export), Task Planner, Habit Tracking, and a **Study Plant** that grows with your study time
-- **Snowy Atmosphere:** Snowy mountain background, gentle snowfall animation, and motivational quotes that change on every launch
-- **Desktop Ergonomics:** Mac menu bar integration, keyboard shortcuts (`Space`, `R`, `F`, `M`, `S`, `T`, `1–4`), fullscreen focus mode, and Wake Lock (keep screen awake)
-- **Private and Local:** Contains no sample or mock data; all sessions, tasks, and habits are stored solely on your device
+- **Settings Section:** A new page accessible from desktop and mobile navigation that brings together language, background, notifications, appearance, Pomodoro intervals, and data management (*JSON backup export / reset*)
+- **English Language Support:** Full **Turkish / English** switching across the interface, subject names, progress views, color themes, and motivational quotes
+- **5 Background Options:** **Snowy Alps**, **Misty Forest**, **Northern Lights**, **Rainy Window**, and **Minimal Solid** (*selectable from Settings and the Style drawer*)
+- **Automatic Notification Permission:** Requests desktop notification permission automatically on app launch, with permission status and a test notification button in Settings
+- **Mini Timer (macOS All Desktops):** On the native macOS desktop app, a frameless translucent mini timer stays floating across all Spaces and fullscreen apps, stays synced in real time with the main window, and can be toggled from the menu bar
 
 ## Download Options
 
-- **macOS (Apple Silicon):** `Timer_0.2.0_Mac_arm64.dmg.zip`
-- **macOS (Intel):** `Timer_0.2.0_Mac_x64.dmg`
-- **Windows (x64):** `Timer_0.2.0_Win_x64.zip`
+- **macOS (Apple Silicon):** `Timer_0.3.0_Mac_arm64.dmg.zip`
+- **macOS (Intel):** `Timer_0.3.0_Mac_x64.dmg`
+- **Windows (x64):** `Timer_0.3.0_Win_x64.zip`
 
 ## System Requirements
 
 - **macOS:** 12.0 Monterey or later
 - **Windows:** Windows 10 / 11 (64-bit)
 
+## Language Support
+- **Turkish**
+- **English**
 
 
 
-                                       --TÜRKÇE--
-## Timer v0.2.0
+                                         --TÜRKÇE--
+## Timer v0.3.0
 
-Odaklanma ve ders çalışma süreçleri için tasarlanmış, tamamen çevrimdışı çalışabilen **Timer** uygulamasının ilk kararlı masaüstü sürümü.
+Timer, dikkat dağıtan unsurlardan uzak, tamamen çevrimdışı çalışabilen sade bir odaklanma ve ders çalışma uygulamasıdır. v0.3.0 sürümüyle birlikte yeni Ayarlar bölümü, tam İngilizce dil desteği, farklı arka plan seçenekleri ve macOS’ta tüm masaüstlerinin üzerinde kalan Mini Zamanlayıcı eklendi.
 
-## Öne Çıkan Özellikler
+## Yenilikler
 
-- **4 Çalışma Modu:** Zamanlayıcı, Saat, Pomodoro ve Kronometre
-- **3 Görünüm Stili:** Klasik, Flip Saat ve Stüdyo halkası
-- **12 Ortam Sesi & 4 Alarm:** İnternet gerektirmeden sentezlenen yağmur, şömine, orman, kafe, okyanus gibi ortam sesleri ve özelleştirilebilir bitiş alarmları
-- **Ders Yönetimi:** 9 varsayılan ders (*Matematik, Fizik, Kimya, Biyoloji, Edebiyat, Coğrafya, Tarih, İngilizce, Almanca*) ve sayaç ekranından hızlı `+ Ders` ekleme
-- **İlerleme ve Planlama:** Özet paneli, Analitik grafikler, Oturum Geçmişi (CSV indirme), Görev Planlayıcı, Alışkanlık Takibi ve çalışma sürenle büyüyen **Çalışma Bitkisi**
-- **Karlı Atmosfer:** Karlı dağ arka planı, hafif kar yağışı animasyonu ve her açılışta değişen motivasyon sözleri
-- **Masaüstü Ergonomisi:** Mac menü çubuğu entegrasyonu, klavye kısayolları (`Space`, `R`, `F`, `M`, `S`, `T`, `1–4`), tam ekran odak modu ve ekranı açık tutma (Wake Lock)
-- **Gizli ve Yerel:** Örnek veya sahte veri içermez; tüm oturumlar, görevler ve alışkanlıklar yalnızca cihazında saklanır
+- **Ayarlar Bölümü:** Üst ve mobil menüden erişilebilen; dil, arka plan, bildirimler, görünüm, Pomodoro aralıkları ve veri yönetimi (*JSON yedek indirme / sıfırlama*) ayarlarını tek yerde toplayan yeni sayfa
+- **İngilizce Dil Desteği:** Arayüz, ders isimleri, ilerleme ekranları, temalar ve motivasyon sözleri için tam **Türkçe / İngilizce** dil seçeneği
+- **5 Arka Plan Seçeneği:** **Karlı Dağlar**, **Sisli Orman**, **Kuzey Işıkları**, **Yağmurlu Pencere** ve **Sade Tema** arka planları (*Ayarlar* ve *Stil* panelinden değiştirilebilir)
+- **Otomatik Bildirim İzni:** Uygulama açıldığında masaüstü bildirim izni otomatik olarak istenir; Ayarlar bölümünden izin durumu görülebilir ve test bildirimi gönderilebilir
+- **Mini Zamanlayıcı (macOS Tüm Masaüstleri):** macOS masaüstü uygulamasında çerçevesiz ve yarı saydam mini zamanlayıcı penceresi tüm masaüstleri (*Spaces*) ve tam ekran uygulamaların üzerinde görünür; ana pencereyle canlı senkronize çalışır ve menü çubuğundan açılıp kapatılabilir
 
 ## İndirme Seçenekleri
 
-- **macOS (Apple Silicon):** `Timer_0.2.0_Mac_arm64.dmg.zip`
-- **macOS (Intel):** `Timer_0.2.0_Mac_x64.dmg`
-- **Windows (x64):** `Timer_0.2.0_Win_x64.zip`
+- **macOS (Apple Silicon):** `Timer_0.3.0_Mac_arm64.dmg.zip`
+- **macOS (Intel):** `Timer_0.3.0_Mac_x64.dmg`
+- **Windows (x64):** `Timer_0.3.0_Win_x64.zip`
 
 ## Sistem Gereksinimleri
 
